@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Boletim de Campo – IA (piloto)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1b2d">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<script>try{var t=localStorage.getItem('bc-tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Boletim IA">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Recebe o boletim pronto (feito na IA de cada REDEC), confere e lança na planilha. */
+:root{color-scheme:light dark;--marca:light-dark(#0f1b2d,#0b1422);--acento:light-dark(#e8590c,#f2763a);--acento-suave:light-dark(#fff1e8,#3a2216);--fundo:light-dark(#f3f4f6,#0e1117);--sup:light-dark(#fff,#161b24);--sup2:light-dark(#f8f9fa,#1b212c);--borda:light-dark(#e3e5e8,#2a313d);--texto:light-dark(#111827,#e9ecf1);--texto2:light-dark(#4b5563,#b3bac6);--texto3:light-dark(#8a919c,#7d8594);--ok:light-dark(#1f7a4d,#5fd39a);--critico:light-dark(#c0392b,#ff6b5e)}
+
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--fundo);color:var(--texto);font:16px/1.45 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.topo{background:var(--marca);color:#fff;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;border-bottom:3px solid #e8590c;flex:none}
+.topo .t{flex:1}
+.topo b{display:block;font-size:16px;font-weight:600;line-height:1.2}
+.topo small{display:block;font-size:12.5px;color:#b9c3d3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:12px;background:rgba(255,255,255,.1);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.topo b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.topo .t .pill{display:inline-block;margin-top:3px;padding:2px 9px;font-size:11.5px}
+@media(max-width:430px){.topo{gap:8px}.topo small{font-size:10.5px;white-space:normal;line-height:1.25;letter-spacing:.01em}.icone.ir{padding:0 10px}}
+.icone.ir{background:#e8590c;border-color:#e8590c;text-decoration:none;display:flex;gap:6px;padding:0 12px;font-weight:600;font-size:14px}
+@media(max-width:440px){.icone.ir span{display:none}}
+.icone{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:10px;min-width:44px;min-height:44px;display:grid;place-items:center;cursor:pointer}
+main{flex:1;overflow-y:auto;padding:12px max(12px,env(safe-area-inset-left)) 16px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--sup);border:1px solid var(--borda);border-radius:16px;padding:14px;width:min(720px,100%);margin:0 auto}
+.card.alerta{background:var(--acento-suave);border-color:transparent}
+.card.saida{border:2px solid var(--ok)}.campos label:has([data-r=q]){grid-column:1/-1}.reg+.reg{border-top:1px solid var(--borda);padding-top:10px;margin-top:10px}.saida__it+.saida__it{border-top:1px solid var(--borda);padding-top:10px;margin-top:10px}.saida__tit{margin:0;font-size:15px}
+h1{font-size:19px;margin:0 0 4px}h2{font-size:16px;margin:0 0 8px}
+.dica{font-size:13.5px;color:var(--texto3);margin:0 0 8px}
+.okmsg{margin:8px 0;color:var(--ok);font-weight:600;font-size:14.5px}
+.colar{width:100%;min-height:38vh;border:1px solid var(--borda);background:var(--sup2);border-radius:12px;padding:12px;font:15px/1.45 "IBM Plex Sans",sans-serif;resize:vertical;color:var(--texto)}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.b{border:1px solid var(--borda);background:var(--sup2);border-radius:12px;min-height:46px;padding:0 14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--texto)}
+.b.pri{background:#e8590c;border-color:#e8590c;color:#fff}
+.b.grande{flex:1}
+.b.ok{background:var(--ok);border-color:var(--ok);color:#fff;flex:1;font-size:17px}
+.b.wa{background:#1f9d55;border-color:#1f9d55;color:#fff}
+.b.perigo{color:var(--critico)}
+.item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--borda);background:none;padding:10px 2px;cursor:pointer;min-height:56px}
+.item:first-child{border-top:0}
+.item .ic{font-size:22px;flex:none}.item .tx{flex:1}.item b{display:block;font-weight:600}.item small{color:var(--texto3);font-size:13px}
+.st{font-size:12.5px;white-space:nowrap;font-weight:600}.st.ok{color:var(--ok)}.st.fila{color:var(--texto3)}.st.err{color:var(--critico)}
+.cab{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}.cab .dica{margin:0}
+.tag{background:var(--acento-suave);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px}
+.avisos{margin:8px 0 10px;padding:0;list-style:none;display:grid;gap:5px}
+.avisos li{background:var(--acento-suave);border-radius:9px;padding:7px 10px;font-size:14px}
+.campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.campos select.vazio{color:var(--texto3)}
+.campos .f{grid-column:1/-1}
+.campos label{display:grid;gap:3px;font-size:12.5px;font-weight:600;color:var(--texto2)}
+.campos input,.campos select,.campos textarea,.form input,.form select{border:1px solid var(--borda);background:var(--sup2);border-radius:9px;padding:8px 9px;min-height:42px;font-size:16px;font-weight:400;color:var(--texto);width:100%}
+details{margin-top:10px}details summary{cursor:pointer;color:var(--acento);font-weight:600;font-size:14px;min-height:40px;display:flex;align-items:center}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--sup2);border-radius:10px;padding:10px;margin:4px 0 0;max-height:50vh;overflow:auto}
+.lt{margin:0;padding-left:20px;font-size:14px;display:grid;gap:4px}
+.rodape{position:sticky;bottom:0;display:flex;gap:8px;width:min(720px,100%);margin:0 auto;padding:10px 0 max(4px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--fundo) 30%)}
+.form{display:grid;gap:10px}.form label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--texto2)}
+.folha{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.folha.on{display:flex}
+.folha>div{background:var(--sup);width:min(680px,100%);max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-bottom))}
+.folha h2{margin:0 0 10px;font-size:18px}
+.menu{display:grid;gap:8px;margin-bottom:10px}.menu .b{justify-content:flex-start;width:100%;font-weight:500}
+.menu .bp{text-align:left;padding:8px 14px;gap:10px}.menu .bp span{display:grid;gap:1px}.menu .bp b{font-weight:600}.menu .bp small{font-size:12.5px;color:var(--texto3);font-weight:400}
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:#1a1f26;color:#fff;padding:9px 15px;border-radius:10px;font-size:14.5px;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
+#toast.on{opacity:1}
+:focus-visible{outline:2px solid #e8590c;outline-offset:2px}
+#b-tema .ic-sol{display:none}:root[data-escuro] #b-tema .ic-sol{display:block}:root[data-escuro] #b-tema .ic-lua{display:none}
+@media(max-width:380px){.topo .icone{min-width:40px}.topo{gap:6px}}
+.perfil-bar{flex:none;background:var(--acento-suave);color:var(--texto);font-size:14px;padding:7px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--borda);line-height:1.35}.perfil-bar small{display:block;font-size:12.5px;color:var(--texto2)}
+.perfil-bar b{font-weight:700}.perfil-bar.sem{background:var(--sup2);color:var(--texto2)}
+.perfil-bar button{float:right;border:0;background:none;color:var(--acento);font-weight:600;cursor:pointer;min-height:32px;padding:0 4px}
+.lanc{border:1px solid var(--borda);border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--sup2)}
+.lanc.off{opacity:.55}
+.lanc h3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:15px}
+.lanc h3 button{border:1px solid var(--borda);background:var(--sup);border-radius:9px;min-height:36px;padding:0 10px;cursor:pointer;font-size:13px;color:var(--texto2)}
+.lanc .err{color:var(--critico);font-size:13px;margin-top:6px}
+.perfil{display:inline-block;background:var(--acento-suave);border-radius:999px;padding:3px 10px;font-weight:700;font-size:13px;margin-left:4px}
+/* piloto: IA integrada */
+.piloto{display:inline-block;background:#7c5cff;color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700;letter-spacing:.04em;vertical-align:2px;margin-left:6px}
+.b.ia{background:#5b3cc4;border-color:#5b3cc4;color:#fff}
+.b.ia[disabled]{opacity:.75;cursor:progress}
+.card.iaq{border:2px dashed #7c5cff}
+.iaq__it+.iaq__it{border-top:1px solid var(--borda);padding-top:10px;margin-top:10px}
+.iainfo{font-size:12.5px;color:var(--texto3);margin:6px 0 0}
+.giro{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:giro .8s linear infinite}
+@keyframes giro{to{transform:rotate(360deg)}}
+.avisos li.ia{background:light-dark(#efeaff,#2a2246)}
+@media(max-width:380px){.campos{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body>
+<header class="topo">
+  <img src="logo-defesacivil.png" width="40" height="41" alt="Defesa Civil – Governo do Estado do Rio de Janeiro" style="flex:none;border-radius:5px">
+  <div class="t"><b>Boletim de Campo</b><small id="t2">SECRETARIA DE ESTADO DE DEFESA CIVIL - RJ</small><span class="pill" id="sinc" hidden></span><span class="piloto">✨ IA · PILOTO</span></div>
+  <a class="icone ir" id="b-painel" href="painel/" target="_blank" rel="noopener" aria-label="Abrir o Painel Situacional" title="Painel Situacional"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h2v16h16v2H3zm4 10h3v5H7zm5-5h3v10h-3zm5 3h3v7h-3z"/></svg><span>Painel</span></a>
+  <button class="icone" id="b-tema" aria-label="Alternar modo claro ou escuro" title="Modo claro ou escuro"><svg class="ic-lua" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="ic-sol" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
+  <button class="icone" id="b-menu" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
+</header>
+<div class="perfil-bar" id="perfil-bar"></div>
+<main id="main" aria-live="polite"></main>
+<div class="folha" id="folha" role="dialog" aria-modal="true"><div id="folha-c"></div></div>
+<div id="toast" role="status"></div>
+<script>
+{
+const REDECS={1:['Capital',['Rio de Janeiro']],2:['Baixada Fluminense',['Belford Roxo','Duque de Caxias','Guapimirim','Magé','Mesquita','Nilópolis','Nova Iguaçu','São João de Meriti']],3:['Metropolitana',['Cachoeiras de Macacu','Itaboraí','Maricá','Niterói','São Gonçalo','Tanguá']],4:['Costa Verde',['Angra dos Reis','Mangaratiba','Paraty']],5:['Sul I',['Barra do Piraí','Barra Mansa','Comendador Levy Gasparian','Itatiaia','Paraíba do Sul','Paty do Alferes','Pinheiral','Porto Real','Quatis','Resende','Rio das Flores','Três Rios','Valença','Vassouras','Volta Redonda']],6:['Sul II',['Engenheiro Paulo de Frontin','Itaguaí','Japeri','Mendes','Miguel Pereira','Paracambi','Piraí','Queimados','Rio Claro','Seropédica']],7:['Serrana I',['Areal','Carmo','Petrópolis','São José do Vale do Rio Preto','Sapucaia','Sumidouro','Teresópolis']],8:['Serrana II',['Bom Jardim','Cantagalo','Cordeiro','Duas Barras','Macuco','Nova Friburgo','Santa Maria Madalena','São Sebastião do Alto','Trajano de Moraes']],9:['Baixada Litorânea',['Araruama','Armação dos Búzios','Arraial do Cabo','Cabo Frio','Casimiro de Abreu','Iguaba Grande','Macaé','Rio Bonito','Rio das Ostras','São Pedro da Aldeia','Saquarema','Silva Jardim']],10:['Norte',['Campos dos Goytacazes','Carapebus','Conceição de Macabu','Quissamã','São Francisco de Itabapoana','São João da Barra']],11:['Noroeste',['Aperibé','Bom Jesus do Itabapoana','Cambuci','Cardoso Moreira','Italva','Itaocara','Itaperuna','Laje do Muriaé','Miracema','Natividade','Porciúncula','Santo Antônio de Pádua','São Fidélis','São José de Ubá','Varre-Sai']]};
+const TODOS=Object.entries(REDECS).flatMap(([k,v])=>v[1].map(n=>[n,+k])).sort((a,b)=>b[0].length-a[0].length);
+const KEY='boletimia.v1'; // piloto: guarda separado do app de produção (mesmo domínio)
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
+const pad=n=>String(n).padStart(2,'0');
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const agora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const clone=o=>JSON.parse(JSON.stringify(o));
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+const val=x=>{x=String(x??'').trim();return x||'[confirmar]'};
+const dot=x=>val(x).replace(/[.\s]+$/,'')+'.';
+const hh=h=>h?h+'h':'[confirmar]';
+const dataBR=d=>d?d.split('-').reverse().join('/'):'[confirmar]';
+const rNome=m=>'REDEC '+m.redec+' – '+REDECS[m.redec][0].toUpperCase();
+const rCurta=m=>'REDEC '+m.redec;
+const saidaTxt=m=>'Saída da equipe da base da '+rCurta(m)+', em deslocamento para '+val(m.destino).replace(/\.$/,'')+'.';
+const munCab=u=>u.nome+(u.bairro?' – Bairro '+u.bairro:'');
+const munLoc=u=>{const p=[u.rua,u.bairro?'Bairro '+u.bairro:''].filter(Boolean);return val(u.nome)+(p.length?' – '+p.join(', '):'')};
+const cabMun=m=>m.muns.length?m.muns.map(munCab).join('; '):val(m.destino);
+const horaAtual=m=>m.entries.length?m.entries[m.entries.length-1].hora:m.saida;
+const junta=(a,b)=>a+(b?'. '+String(b).replace(/[.\s]+$/,''):'');
+const REDEC_DE=nome=>(TODOS.find(([n])=>norm(n)===norm(nome))||[])[1]||'';
+function seNorm(v){const n=norm(v);if(!n.trim()||/nao informad|sem informac|a confirmar|\[?confirmar/.test(n))return'';if(/nivel\s*(2|ii|dois)\b/.test(n))return'Sim – SE Nível II';if(/nivel\s*(1|i|um)\b/.test(n))return'Sim – SE Nível I';if(/avalia|estud|analis/.test(n))return'Em avaliação';if(/^\s*(nao|sem|n\/a)\b|nao (ha|vai|pretende|tem)/.test(n))return'Não';if(/^\s*sim|decret|pretende|vai|inten/.test(n))return'Sim';return cap(v.trim())}
+function simNao(v){const n=norm(v).trim();if(!n||/nao informad|sem informac|a confirmar|\[?confirmar/.test(n))return'';if(/^(nao|sem|n\/a)\b|nao (ha|vai|pretende|solicit)/.test(n))return'Não';if(/avalia|levantamento|analis/.test(n))return'Em avaliação';if(/^sim\b|solicit|precis/.test(n))return'Sim';return cap(v.trim())}
+const ROTULOS=[[/^evento|^tipo de evento|^natureza/,'evento'],[/^cenario/,'cenario'],[/^status\b/,'sitOp'],[/^munic/,'mun'],[/^(data)\b/,'data'],[/^(hora|horario)/,'hora'],[/cobrade|tipo de desastre|^evento|^desastre|^ocorrencia principal/,'cobrade'],[/(locais|bairros|localidades|areas|regioes|pontos)\s+(afetad|atingid)|^local(idade)?s?\b|^bairros?\b/,'locais'],[/^ocorrencias?\b|^registros?\b|resumo da situacao/,'ocs'],[/desabrigad/,'desabrig'],[/desalojad/,'desaloj'],[/ferid/,'feridos'],[/desaparecid/,'desaparec'],[/obito|morte|mortos|fata/,'obitos'],[/(pessoas\s+)?afetad|atingid/,'afet'],[/danos? materia|residencias?|casas?|imove|edifica|estrutura|ponte|danificad|destruid/,'danosMat'],[/pontos? de apoio/,'apoio'],[/abrigos?/,'abrigos'],[/situacao de emergencia|\bse\b|decret|calamidade/,'se'],[/ajuda humanit|assistencia humanit/,'ajuda'],[/atendid/,'atend'],[/situacao operacional|acoes|providencias|operacional|situacao atual|resposta/,'sitOp'],[/^fonte|informad[oa] por|responsavel|^coordenador|^secretari/,'fonte']];
+const NUMS_K=['desabrig','desaloj','feridos','desaparec','obitos','afet','apoio','abrigos'];
+function lerInforme(texto){
+  const I={mun:'',data:hoje(),hora:'',evento:'',cenario:'',cobrade:'',locais:'',ocs:[],desabrig:'',desaloj:'',feridos:'',desaparec:'',obitos:'',afet:'',danosMat:'',apoio:'',abrigos:'',se:'',ajuda:'',atend:'',sitOp:'',fonte:'',original:texto};
+  const dm=[];let secao='';
+  for(let raw of texto.split(/\n+/)){
+    let l=raw.replace(/^[^\p{L}\p{N}]+/u,'').trim();if(!l)continue;
+    const nl=norm(l).replace(/[^a-z ]/g,'').trim();
+    if(/^redec\s*\d+|^para registro|^esta redec|^boletim|^informe/.test(nl)&&l.length<70&&!/:/.test(l))continue;
+    const sec=nl.match(/^(cenario|ocorrencias e danos|ocorrencias|danos humanos|danos materiais|danos|status|situacao operacional|situacao atual|locais afetados|resumo da situacao atual)$/);
+    if(sec){secao=/cenario|resumo/.test(sec[1])?'cenario':/^ocorr|^danos$/.test(sec[1])?'ocs':sec[1]==='danos humanos'?'dh':sec[1]==='danos materiais'?'danosMat':sec[1]==='locais afetados'?'locais':'sitOp';continue}
+    const it=l.match(/^(\d{1,2})[.)\-]\s+(.{3,})/);
+    if(it&&(secao==='ocs'||secao==='')){I.ocs.push(ponto(cap(it[2].trim())));continue}
+    const kv=l.match(/^([^:?]{2,80}?)\s*[:=?]\s*(.*)$/);
+    if(kv){const lab=norm(kv[1]).replace(/^n[ºo°]?\.?\s*(de\s+)?/,'').trim(),v=kv[2].trim().replace(/[.;]\s*$/,'');let k=null;for(const [re,c] of ROTULOS)if(re.test(lab)){k=c;break}
+      if(k){secao=k;if(!v)continue;
+        if(k==='mun'){const t=TODOS.find(([n])=>norm(v).includes(norm(n)));I.mun=t?t[0]:cap(v);const resto=v.split(/\s+[–-]\s+/).slice(1).join(' – ');if(resto)I.locais=I.locais?resto+', '+I.locais:resto}
+        else if(k==='data'){const d=v.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(d)I.data=(d[3].length===2?'20'+d[3]:d[3])+'-'+pad(+d[2])+'-'+pad(+d[1])}
+        else if(k==='hora'){const x=v.match(/(\d{1,2})\s*[:h]\s*(\d{2})?/);if(x)I.hora=pad(+x[1])+':'+pad(+(x[2]||0))}
+        else if(k==='ocs')v.split(/;\s*|\s+\d+[.)]\s+/).map(s=>s.trim()).filter(s=>s.length>2).forEach(s=>I.ocs.push(ponto(cap(s))));
+        else if(k==='danosMat')dm.push((/danos? materia/.test(lab)?'':cap(kv[1].trim())+': ')+v);
+        else if(k==='se')I.se=seNorm(v);else if(k==='ajuda')I.ajuda=simNao(v);else if(k==='atend')I.atend=simNao(v)==='Sim'?'Sim':simNao(v)==='Não'?'Não':v;
+        else if(NUMS_K.includes(k)){const nv=norm(v);I[k]=/informad|apura|levant|confirmar/.test(nv)?'':/^(nao|sem|nenhum|zero)\b/.test(nv)?'0':v}
+        else I[k]=I[k]?I[k]+'; '+v:v;
+        continue}}
+    if(/^(coordenador|coordenadora|secret[aá]ri[oa]|subsecret[aá]ri[oa]|diretor|diretora|chefe|cel|ten|cap|maj|sgt)\b/i.test(l)&&l.length<90&&!I.fonte){I.fonte=l;continue}
+    if(secao==='dh')continue;
+    if(secao==='ocs'&&l.length>3){if(/desalojad|desabrigad|feridos?|obitos?|desaparecid/.test(norm(l))&&!/(casa|resid|imove|rua|via|deslize|alag)/.test(norm(l)))continue;I.ocs.push(ponto(cap(l)));continue}
+    if(secao==='cenario'||secao==='sitOp'){const k=secao;I[k]=I[k]?I[k]+' '+l:l;continue}
+    if(secao==='danosMat'||secao==='locais'){const k=secao==='danosMat'?null:secao;if(k)I[k]=I[k]?I[k]+' '+l:l;else dm.push(l);continue}
+  }
+  if(dm.length)I.danosMat=dm.join('; ');
+  // texto livre: completa o que não veio rotulado
+  const n=norm(texto);
+  if(!I.mun){const t=TODOS.find(([nome])=>new RegExp('\\b'+norm(nome)+'\\b').test(n));if(t)I.mun=t[0]}
+  const P=entender(texto,{redec:REDEC_DE(I.mun)||5,cobrade:I.cobrade});
+  for(const [k,v] of Object.entries(P.campos)){if(['desabrig','desaloj','obitos','afet','apoio','abrigos','ajuda','atend','fonte'].includes(k)&&!I[k])I[k]=v;if(k==='se'&&!I.se)I.se=v+(P.campos.seObs?'. '+P.campos.seObs:'')}
+  for(const [k,pal] of [['feridos','ferid'],['desaparec','desaparecid']])if(!I[k]){const a=n.match(new RegExp(NUM_RE+'\\s+(?:pessoas?\\s+)?'+pal))||n.match(new RegExp(pal+'\\w*\\s*[:=]?\\s*'+NUM_RE+'\\b'));if(a)I[k]=String(paraNum(a[1]));else if(new RegExp('(nao ha|sem|nenhum)\\s+(\\w+\\s+){0,3}'+pal).test(n))I[k]='0'}
+  const EVC={'alagamento':'1.2.3.0.0 – Alagamentos','alagamentos':'1.2.3.0.0 – Alagamentos','inundacao':'1.2.1.0.0 – Inundações','inundacoes':'1.2.1.0.0 – Inundações','enxurrada':'1.2.2.0.0 – Enxurradas','enxurradas':'1.2.2.0.0 – Enxurradas','chuvas intensas':'1.3.2.1.4 – Chuvas Intensas','deslizamento':'1.1.3.2.1 – Deslizamentos','deslizamentos':'1.1.3.2.1 – Deslizamentos','vendaval':'1.3.2.1.5 – Vendavais','granizo':'1.3.2.1.3 – Granizo'};
+  if(I.evento&&!I.cobrade)I.cobrade=EVC[norm(I.evento).trim()]||'';
+  if(!I.cobrade&&P.cobrade)I.cobrade=P.cobrade;
+  if(!I.evento&&I.cobrade)I.evento=I.cobrade.replace(/^[\d.\s–-]+/,'').trim();
+  if(!I.evento){const t=TIPOS.find(([re])=>re.test(n));if(t&&['Alagamento','Inundação','Enxurrada','Deslizamento'].includes(t[1]))I.evento=t[1];else if(/chuva/.test(n))I.evento='Chuvas Intensas'}
+  if(!I.fonte&&I.mun)I.fonte='DCM de '+I.mun;
+
+  if(!I.ocs.length)I.ocs=P.ocs.map(o=>ponto(cap(o.texto.replace(/^[^:]{0,70}\binforma[m]?:\s*/i,''))));
+  if(/(avalia|estuda|analisa)[^.]{0,30}(decret|situacao de emergencia)|(decret|situacao de emergencia)[^.]{0,30}(em avaliacao|em estudo)/.test(n)&&(!I.se||I.se==='Sim'))I.se='Em avaliação';
+  {const b=texto.match(/\b(?:bairros?|localidades?|comunidades?)\s+(?:de\s+|do\s+|da\s+)?([A-ZÀ-Ú][^.;\n]{2,120})/);if(b&&!norm(I.locais).includes(norm(b[1].trim())))I.locais=I.locais?I.locais+'; '+b[1].trim():b[1].trim()}
+  if(!I.danosMat){const d=frases(texto).filter(f=>/(casa|resid|imove|ponte|estrada|via|muro|edifica)[^.]{0,40}(danific|destru|desab|interdit|atingid)|(danific|destru)/.test(norm(f)));if(d.length)I.danosMat=d.join(' ')}
+  return I;
+}
+const NUMS={zero:0,nenhum:0,nenhuma:0,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,cem:100};
+const NUM_RE='(\\d+|'+Object.keys(NUMS).join('|')+')';
+const paraNum=s=>/^\d+$/.test(s)?+s:NUMS[s];
+const NEG=/\b(nao|sem|nenhum|nenhuma|nao ha|nao houve|nao teve|nao tem|zero)\b/;
+const CAMPOS=[['desabrig','desabrigad'],['desaloj','desalojad'],['obitos','(?:obitos?|mortes?|mortos?|vitimas? fata(?:l|is))'],['afet','(?:pessoas\\s+afetadas|afetados)'],['apoio','pontos? de apoio'],['abrigos','abrigos?(?! de)']];
+const TIPOS=[[/desliza/,'Deslizamento','Alta'],[/isolad|isolamento/,'Isolamento','Alta'],[/(rua|via|estrada|pista|ponte)\b[^.]{0,25}(cedeu|cedimento|rompeu|interditad)|cedimento/,'Via cedida / interditada','Alta'],[/desab(ou|amento)/,'Desabamento','Alta'],[/inunda|transbord/,'Inundação','Alta'],[/enxurrad/,'Enxurrada','Alta'],[/(casa|resid|imove)[^.]{0,30}interdit|interdi[cç]/,'Residência interditada','Média'],[/alagad|alagament/,'Alagamento','Média'],[/erosa|erosao/,'Erosão','Média'],[/(queda|caiu)[^.]{0,15}arvore|arvore[^.]{0,15}(caiu|queda)/,'Queda de árvore','Baixa'],[/(sem|falta de)[^.]{0,8}(energia|luz)|energia eletrica/,'Falta de energia elétrica','Média'],[/(sem|falta de|falta d)[^.]{0,4}agua/,'Falta de água','Média']];
+function frases(t){return t.split(/(?<=[.!?;])\s+|\n+/).map(s=>s.trim()).filter(Boolean)}
+function cap(s){s=s.trim().replace(/\s+/g,' ');return s.charAt(0).toUpperCase()+s.slice(1)}
+function ponto(s){return /[.!?]$/.test(s)?s:s+'.'}
+function entender(texto,m){
+  const P={texto,hora:agora(),mun:null,campos:{},ocs:[],avisos:[]};
+  let t=texto.trim();const n=norm(t);
+  // horário dito ("às 10h33", "10:33")
+  const h=t.match(/^(?:[àa]s\s+)?(\d{1,2})\s*(?:h|:|horas?)\s*(\d{2})?\b[\s,.-]*/i);
+  if(h&&+h[1]<24){P.hora=pad(+h[1])+':'+pad(+(h[2]||0));t=t.slice(h[0].length)}
+  // município (lista oficial)
+  for(const [nome,r] of TODOS){if(new RegExp('\\b'+norm(nome)+'\\b').test(n)){P.mun=nome;P.munRedec=r;break}}
+  const bairro=t.match(/\bbairro\s+(?:de\s+|do\s+|da\s+)?([A-Za-zÀ-ú' ]{3,40}?)(?=\s*(?:[,.;]|$|\se\s|\scom\s|\sonde\s|\sem\s|\sno\s|\sna\s))/i);if(bairro)P.campos.bairro=cap(bairro[1]);
+  const rua=t.match(/\b([Rr]ua|[Aa]venida|[Ee]strada|[Tt]ravessa)\s+((?:d[aeo]s?\s+)?[A-ZÀ-Ú0-9][^,.;]{2,50}?)(?=\s*(?:[,.;]|$|\s[Bb]airro\b|\sno\s|\sna\s))/);if(rua)P.campos.rua=cap(rua[1].replace(/^av\.$/i,'Avenida'))+' '+rua[2].trim();
+  // números (desalojados, desabrigados, óbitos…)
+  for(const [campo,pal] of CAMPOS){
+    const a=n.match(new RegExp(NUM_RE+'\\s+(?:pessoas?\\s+|familias?\\s+)?'+pal));
+    const b=n.match(new RegExp(pal+'\\w*\\s*(?:[:=]|sao|foram|totaliz\\w*|e de)?\\s*'+NUM_RE+'\\b'));
+    const neg=n.match(new RegExp('\\b(?:nao ha|nao houve|nao teve|nao tem|sem|nenhum|nenhuma|zero|nem)\\s+(?:\\w+\\s+){0,4}'+pal));
+    const neg2=n.match(new RegExp(pal+'\\w*[^.]{0,12}\\b(nao ha|nao houve|nao teve|nenhum)'));
+    const apur=n.match(new RegExp(pal+'\\w*[^.]{0,30}(apura|levantamento|contabiliz)|(apura|levantamento|contabiliz)[^.]{0,30}'+pal));
+    const naoInf=n.match(new RegExp(pal+'\\w*[^.]{0,20}nao (foi )?informad|nao (foi )?informad[^.]{0,20}'+pal));
+    if(a)P.campos[campo]=String(paraNum(a[1]));else if(b)P.campos[campo]=String(paraNum(b[1]));
+    else if(neg||neg2){P.campos[campo]=campo==='apoio'||campo==='abrigos'?'0':'0'}
+    else if(naoInf)P.campos[campo]='Não informado';else if(apur)P.campos[campo]='Em apuração';
+    if((campo==='apoio'||campo==='abrigos')&&P.campos[campo]==='0'&&/(nao|sem)[^.]{0,20}necessidade/.test(n))P.campos[campo]='0 (sem necessidade de abertura)';
+    if(campo==='desaloj'&&/casa(s)? de (parente|familiar|amigo)/.test(n)&&P.campos.desaloj&&/^\d+$/.test(P.campos.desaloj))P.campos.desaloj+=' (em casas de parentes)';
+  }
+  // Situação de Emergência
+  const naoInfo=t=>new RegExp('('+t+')[^.]{0,60}(nao (foi |foram )?informad|sem informac)|(nao informad|sem informac)[^.]{0,40}('+t+')').test(n);
+  if(/situacao de emergencia|\bse\b[^.]{0,10}nivel|decret/.test(n)&&!naoInfo('situacao de emergencia|decret')){
+    if(/(nao|sem)[^.]{0,30}(decret|situacao de emergencia)|(decret|situacao de emergencia)[^.]{0,15}\bnao\b/.test(n)&&!/(?<!nao )(?<!nao se )(pretende|vai|decidiu|decidid|decretou)[^.]{0,30}(decret|nivel)/.test(n))P.campos.se='Não';
+    else if(/decret|nivel|pretende|intencao|vai decretar|decidi|homolog|reconhec/.test(n)){const nv=/nivel\s*(2|ii|dois)\b/.test(n)?' – SE Nível II':/nivel\s*(1|i|um)\b/.test(n)?' – SE Nível I':'';P.campos.se='Sim'+nv;
+      if(/tramite/.test(n))P.campos.seObs='Em trâmite administrativo';else if(/decidi|gabinete de crise/.test(n))P.campos.seObs='Decidida em reunião do Gabinete de Crise';else if(/(pretende|intencao|vai decretar)/.test(n))P.campos.seObs='Intenção do município';}
+  }
+  // ajuda humanitária
+  if(/ajuda humanitaria|assistencia humanitaria/.test(n)&&!naoInfo('ajuda humanitaria|assistencia humanitaria')){
+    if(/(ajuda|assistencia) humanitaria[^.]{0,50}(levantamento|levantando|avalia|ainda nao sab|vai ver|nao sabe)|(levantamento|levantando|avalia|ainda nao sab|nao sabe)[^.]{0,50}(ajuda|assistencia) humanitaria/.test(n))P.campos.ajuda='Em avaliação';
+    else if(/(nao|sem)[^.]{0,40}(ajuda|assistencia) humanitaria|(ajuda|assistencia) humanitaria[^.]{0,15}\bnao\b/.test(n))P.campos.ajuda='Não';
+    else if(/(solicit|pedi|precis|vai pedir|requer)/.test(n))P.campos.ajuda='Sim';
+  }
+  // ocorrências atendidas?
+  if(/(todas|ocorrencias)[^.]{0,30}atendid/.test(n)){P.campos.atend=/(nao|ainda nao|pendente)[^.]{0,25}atendid|atendid[^.]{0,10}\bnao\b/.test(n)?'Não':'Sim'}
+  // fonte
+  const f=t.match(/\b(?:segundo|conforme|informad[oa]s?\s+pel[oa]|fonte[:\s]+)\s*(?:o|a)?\s*([^.;]{4,80})/i);if(f)P.campos.fonte=cap(f[1]);
+  // COBRADE
+  const cod=n.match(/\b(\d\.\d\.\d\.\d\.\d)\b/);
+  if(cod)P.cobrade=cod[1]+({'1.3.2.1.4':' – Chuvas Intensas','1.2.2.0.0':' – Enxurradas','1.2.1.0.0':' – Inundações','1.2.3.0.0':' – Alagamentos','1.1.3.2.1':' – Deslizamentos'}[cod[1]]||'');
+  else if(!m.cobrade&&/chuvas? intensa|chuvas? forte|fortes chuvas|temporal|tempestade/.test(n))P.cobrade='1.3.2.1.4 – Chuvas Intensas';
+  // ocorrências (uma por frase)
+  for(const fr of frases(t)){const nf=norm(fr);for(const [re,tipo,grav] of TIPOS){if(re.test(nf)){P.ocs.push({id:uid(),tipo,grav,status:/atendid|resolvid|removid|liberad/.test(nf)?'Atendida':'Pendente',texto:ponto(cap(fr.replace(/^(?:[àa]s\s+)?\d{1,2}\s*(?:h|:)\s*\d{0,2}[\s,.-]*/i,''))),coord:''});break}}}
+  // texto da linha do tempo, no estilo do boletim
+  const R=rCurta(m);let e=t.trim();const ne=norm(e);
+  if(/^(chegamos|chegada|chegou|chegando|chegamo)\b/.test(ne)){e=e.replace(/^\S+\s*/,'').replace(/^(n?a|n?o|em)\s+/i,(x)=>({'na':'à ','a':'à ','no':'ao ','o':'ao ','em':'a '}[norm(x.trim())]||''));e='Chegada da equipe da '+R+' '+e}
+  else if(/(regressando|retornando|retorno|voltando)[^.]{0,20}base/.test(ne)){e='Encerrada a atuação no local, a equipe da '+R+' iniciou o deslocamento de retorno à base.';P.atual='Após o acompanhamento das áreas afetadas e o alinhamento com os representantes municipais, a equipe da '+R+' encontra-se em deslocamento de retorno à base. A '+R+' permanece acompanhando a situação e à disposição para apoio às demandas municipais.'}
+  else if(/^(estamos|fomos)\s+(sendo\s+)?recebid/.test(ne)){e=e.replace(/^\S+\s+(sendo\s+)?/i,'');e='A equipe da '+R+' foi '+e}
+  P.entrada=ponto(cap(e));
+  if(!P.atual){if(/chegada|chegamos|estamos no local|no local/.test(ne)||P.mun)P.atual='A equipe da '+R+' encontra-se em atuação'+(P.mun?' no município de '+P.mun:'')+'.'}
+  if(/^(situacao atual|atualmente)[:\s]/.test(ne)){P.atual=ponto(cap(e.replace(/^(situa[cç][aã]o atual|atualmente)[:\s]*/i,'')));P.soAtual=true}
+  if(/(encerrar|encerrada|encerramos|fim da) (a )?missao|missao encerrada/.test(ne))P.status='Encerrada';
+  if(P.mun&&P.munRedec!=+m.redec)P.avisos.push(`${P.mun} é da REDEC ${P.munRedec} – ${REDECS[P.munRedec][0]}.`);
+  return P;
+}
+
+
+/* ---------- estado ---------- */
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+// piloto: começa vazio (não herda a planilha nem o código do app de produção)
+if(!S)S={rs:[],del:[],cfg:{url:'',token:'',operador:'',redec:''}};
+S.rs||=[];S.del||=[];S.cfg||={url:'',token:'',operador:'',redec:''};S.ls||=[];S.lsDel||=[];S.atq||=[];
+S.iaq||=[];S.priv||={on:false,nomes:''}; // textos esperando a IA; nomes que não saem do aparelho
+let guardaOk=true;
+function salvar(){try{localStorage.setItem(KEY,JSON.stringify(S));guardaOk=true}catch(e){guardaOk=false}}
+let ED=null; // registro em conferência (boletim de REDEC)
+let ED2=null; // lançamentos de órgão em conferência
+let ED3=null; // aviso de "todas as ocorrências atendidas"
+let ED4=null; // atualização de uma saída em andamento
+let PEND_ATU='';
+let ED5=null,REG_VOLTA=null; // registros da planilha (abrir e corrigir o que foi enviado de qualquer aparelho) // bloco #ATUALIZAÇÃO colado na tela inicial, esperando a escolha da saída
+
+/* ---------- leitura do texto colado ---------- */
+const slug=s=>norm(s).replace(/[^a-z0-9]+/g,'').slice(0,24)||'x';
+const chave=R=>(R.tipo==='Informe'?'I-':'M-')+R.redec+'-'+String(R.data).replace(/-/g,'')+'-'+slug(R.tipo==='Informe'?R.mun:(R.vtr||R.mun));
+const vazio=v=>/^\s*(nao informad[oa]|n\/?i|n\/a|-+|\[?confirmar\]?|sem informac[aã]o)\s*\.?\s*$/i.test(norm(v));
+const semAst=t=>t.replace(/\*\*?([^*\n]+?)\*\*?/g,'$1');
+function limpar(t){return String(t||'').replace(/\r/g,'').replace(/^\s*```[a-z]*\s*$/gim,'').replace(/\n{3,}/g,'\n\n').trim()}
+function separar(t){const L=t.split('\n');const i=L.findIndex(l=>/^\W*(#\s*dados|dados para (a )?planilha)\b/i.test(semAst(l)));
+  return i<0?{corpo:t.trim(),dados:''}:{corpo:L.slice(0,i).join('\n').replace(/\s+$/,''),dados:L.slice(i+1).join('\n')}}
+const CHAVES=[[/^(coordenadas?|localizacao|gps|lat\s*\/?\s*lon|posicao)/,'coord'],[/^sisgeo vinc|^vinculad[ao] (a|ao) (evento )?sisgeo/,'sgv'],[/^(evento sisgeo|n\W{0,2}\s*(do\s+)?evento sisgeo)/,'sge'],[/^(ocorrencia sisgeo|n\W{0,2}\s*(da\s+)?ocorrencia sisgeo)/,'sgo'],[/^tipo/,'tipo'],[/^redec/,'redec'],[/^data/,'data'],[/^(hora|horario)/,'hora'],[/^(vtr|viatura)/,'vtr'],[/^equipe/,'equipe'],[/^munic/,'mun'],[/^(locais|localidade|bairro)/,'locais'],[/^evento/,'evento'],[/^cobrade/,'cobrade'],[/^desabrig/,'desabrig'],[/^desaloj/,'desaloj'],[/^afetad/,'afet'],[/^obito/,'obitos'],[/^ferid/,'feridos'],[/^desaparec/,'desaparec'],[/^pontos? de apoio/,'apoio'],[/^abrigo/,'abrigos'],[/^danos/,'danosMat'],[/atendid/,'atend'],[/^ocorr/,'ocs'],[/^(se|situacao de emergencia)\b/,'se'],[/^ajuda/,'ajuda'],[/^situacao atual/,'atual'],[/^(situacao operacional|acoes)/,'sitOp'],[/^cenario/,'cenario'],[/^status/,'status'],[/^fonte/,'fonte']];
+const NUMERICOS=['desabrig','desaloj','afet','obitos','feridos','desaparec','apoio','abrigos'];
+const dataISO=v=>{const d=String(v).match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);return d?(d[3].length===2?'20'+d[3]:d[3])+'-'+pad(+d[2])+'-'+pad(+d[1]):''};
+const horaHM=v=>{const x=String(v).match(/(\d{1,2})\s*[:h]\s*(\d{2})?/);return x&&+x[1]<24?pad(+x[1])+':'+pad(+(x[2]||0)):''};
+const munOficial=v=>{const t=TODOS.find(([n])=>new RegExp('\\b'+norm(n)+'\\b').test(norm(v)));return t?t[0]:''};
+
+function ler(bruto){
+  const t=limpar(bruto),{corpo,dados}=separar(t),c=semAst(corpo);
+  const I=lerInforme(c);
+  const R={tipo:/mobiliza[cç][aã]o\s+operacional/i.test(c)||/^\W*VTR\s*:/im.test(c)?'Mobilização':'Informe',
+    redec:'',data:I.data,hora:I.hora,vtr:'',equipe:'',mun:I.mun,locais:I.locais,evento:I.evento,cobrade:I.cobrade,cenario:I.cenario,ocs:I.ocs.slice(),
+    desabrig:I.desabrig,desaloj:I.desaloj,afet:I.afet,obitos:I.obitos,feridos:I.feridos,desaparec:I.desaparec,apoio:I.apoio,abrigos:I.abrigos,
+    danosMat:I.danosMat,atend:I.atend,sgv:'',sge:'',sgo:'',se:I.se,ajuda:I.ajuda,sitOp:I.sitOp,atual:'',status:'',fonte:I.fonte,linha:[],texto:corpo,comDados:!!dados.trim()};
+  const lin=c.split('\n');
+  const rx=c.match(/REDEC\s*(\d{1,2})\b/i);if(rx&&REDECS[+rx[1]])R.redec=String(+rx[1]);
+  const g=re=>{const m=c.match(re);return m?m[1].trim().replace(/[.;]\s*$/,''):''};
+  R.vtr=g(/^\W*(?:VTR|Viatura)\s*:\s*(.+)$/im);R.equipe=g(/^\W*Equipe\s*:\s*(.+)$/im);
+  // linha do tempo: "▪️ 13h20: texto"
+  for(const l of lin){const s=l.replace(/^[^\p{L}\p{N}]+/u,'').trim();const m=s.match(/^(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*h?\s*[:–-]\s*(.{3,})$/);
+    if(m&&+m[1]<24)R.linha.push({hora:pad(+m[1])+':'+pad(+(m[2]||0)),texto:m[3].trim()})}
+  // situação atual da REDEC
+  const ia=lin.findIndex(l=>/situa[cç][aã]o atual/i.test(l)&&!/resumo/i.test(l));
+  if(ia>=0){const dep=lin[ia].split(/:\s*/).slice(1).join(':').trim(),p=dep?[dep]:[];
+    for(let k=ia+1;k<lin.length;k++){const s=lin[k].replace(/^[^\p{L}\p{N}]+/u,'').trim();if(!s)continue;if(/:\s*$/.test(s)&&s.length<70)break;p.push(s)}
+    R.atual=p.join(' ')}
+  if(R.atual&&norm(R.sitOp).includes(norm(R.atual).slice(0,40)))R.sitOp='';
+  // bloco #DADOS (vale mais que o texto)
+  for(const l of dados.split('\n')){const kv=semAst(l).replace(/^[^\p{L}\p{N}]+/u,'').match(/^([^:]{2,50}):\s*(.*)$/);if(!kv)continue;
+    const lab=norm(kv[1]).trim(),v=kv[2].trim().replace(/[.;]\s*$/,'');const k=(CHAVES.find(([re])=>re.test(lab))||[])[1];if(!k||!v||vazio(v))continue;
+    if(k==='tipo')R.tipo=/inform/.test(norm(v))?'Informe':'Mobilização';
+    else if(k==='redec'){const n=v.match(/\d{1,2}/);if(n&&REDECS[+n[0]])R.redec=String(+n[0])}
+    else if(k==='data'){const d=dataISO(v);if(d)R.data=d}
+    else if(k==='hora'){const h=horaHM(v);if(h)R.hora=h}
+    else if(k==='mun')R.mun=munOficial(v)||cap(v);
+    else if(k==='ocs')R.ocs=v.split(/\s*[;|]\s*/).map(s=>s.replace(/^\d+[.)]\s*/,'').trim()).filter(s=>s.length>2).map(s=>ponto(cap(s)));
+    else if(NUMERICOS.includes(k))R[k]=/^(nao|sem|nenhum|zero)\b/.test(norm(v))?'0':v;
+    else if(k==='se')R.se=seNorm(v);else if(k==='ajuda')R.ajuda=simNao(v);else if(k==='atend')R.atend=simNao(v);else if(k==='sgv')R.sgv=simNao(v);
+    else if(k==='status')R.status=/encerr|finaliz|conclu/.test(norm(v))?'Encerrada':'Ativa';
+    else R[k]=v}
+  if(!R.coord){const l=lin.find(l=>/coordenadas|localiza[cç][aã]o|\bgps\b|maps\./i.test(l)&&lerCoord(l));if(l)R.coord=l}
+  if(R.coord){const c=lerCoord(R.coord);if(c)R.coord=fmtCoord(c)}
+  if((R.sge||R.sgo)&&!R.sgv)R.sgv='Sim';
+  R.locais=[...new Map(String(R.locais||'').split(/\s*[,;]\s*/).filter(Boolean).map(s=>[norm(s),s])).values()].join(', ');
+  if(!R.redec)R.redec=String(REDEC_DE(R.mun)||S.cfg.redec||'');
+  if(R.tipo==='Informe'){R.vtr='';R.equipe='';R.status='Informe';if(!R.atual)R.atual=R.sitOp}
+  else if(!R.status)R.status=/miss[aã]o encerrada|retornou [àa] base|chegada [àa] base|regresso [àa] base conclu/i.test(R.atual)?'Encerrada':'Ativa';
+  if(!R.hora)R.hora=R.linha.length?R.linha[R.linha.length-1].hora:agora();
+  if(!R.data)R.data=hoje();
+  return R;
+}
+function avisos(R){const a=[];
+  if(R.coord){const c=lerCoord(R.coord);if(!c)a.push('Coordenadas não reconhecidas: use graus decimais (ex.: -22.54321, -44.12345)');else if(!noRJ(c))a.push('As coordenadas caem fora do RJ: confira')}
+  (R.ocs||[]).forEach(o=>{const c=ocCoord(o).c;if(c&&!noRJ(c))a.push('Coordenadas fora do RJ na ocorrência: '+o.slice(0,50))});
+  if(!R.mun)a.push('Município não identificado. Escolha na lista.');
+  if(!R.redec)a.push('REDEC não identificada.');
+  const rm=REDEC_DE(R.mun);if(R.mun&&rm&&R.redec&&rm!=R.redec)a.push(R.mun+' é da REDEC '+rm+' – '+REDECS[rm][0]+'.');
+  if(S.cfg.redec&&R.redec&&S.cfg.redec!=R.redec)a.push('Seu código é da REDEC '+S.cfg.redec+'. Um registro da REDEC '+R.redec+' será recusado pela planilha (só o código ADMIN envia de outras REDECs).');
+  if(R.tipo==='Mobilização'&&!R.vtr)a.push('VTR não encontrada no texto.');
+  if(!NUMERICOS.some(k=>String(R[k]??'').trim()))a.push('Nenhum número de danos humanos encontrado.');
+  if(!R.comDados)a.push('O texto veio sem o bloco #DADOS: confira os campos com atenção.');
+  return a}
+
+/* ---------- planilha ---------- */
+const num=x=>{const s=String(x??'');const r=s.match(/(\d+)/);return r?+r[1]:null};
+/* ---------- coordenadas ---------- */
+// Aceita graus decimais (-22.5432, -44.1234), graus/minutos/segundos (22°32'35"S 44°07'24"W),
+// decimais com hemisfério (22.5432 S, 44.1234 W) e links do Google Maps (…@-22.54,-44.12 ou ?q=-22.54,-44.12).
+// O RJ fica ao sul e a oeste: número sem sinal nessa faixa vira negativo.
+const RX_DMS=/(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['′’]\s*(\d{1,2}(?:[.,]\d+)?)?\s*(?:["″”]|'')?\s*([NSLOWE])\b/gi;
+const RX_DEC=/(-?\d{1,2}[.,]\d{3,})\s*°?\s*([NS])?\s*[,;\s]\s*(-?\d{1,3}[.,]\d{3,})\s*°?\s*([LOWE])?\b/i;
+function lerCoord(s){s=String(s||'');if(!s)return null;
+  const ok=(a,b)=>{if(!isFinite(a)||!isFinite(b)||Math.abs(a)>90||Math.abs(b)>180)return null;if(a>=20&&a<=24)a=-a;if(b>=40&&b<=46)b=-b;return[+a.toFixed(6),+b.toFixed(6)]};
+  let m=s.match(/[@=](-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/);if(m)return ok(+m[1],+m[2]);
+  m=s.match(/\blat\w*\W{0,3}(-?\d{1,2}[.,]\d+)\W{1,6}lon\w*\W{0,3}(-?\d{1,3}[.,]\d+)/i);if(m)return ok(+m[1].replace(',','.'),+m[2].replace(',','.'));
+  const v=[];let x;RX_DMS.lastIndex=0;
+  while((x=RX_DMS.exec(s))&&v.length<2){let g=+x[1]+(+x[2])/60+(+String(x[3]||0).replace(',','.'))/3600;if(/[SOW]/i.test(x[4]))g=-g;v.push([g,x[4].toUpperCase()])}
+  if(v.length===2){const la=v.find(y=>/[NS]/.test(y[1])),lo=v.find(y=>/[LOWE]/.test(y[1]));if(la&&lo)return ok(la[0],lo[0])}
+  m=s.match(RX_DEC);
+  if(m){let a=+m[1].replace(',','.'),b=+m[3].replace(',','.');if(m[2]&&/S/i.test(m[2]))a=-Math.abs(a);if(m[4]&&/[OW]/i.test(m[4]))b=-Math.abs(b);return ok(a,b)}
+  return null}
+const fmtCoord=c=>c[0].toFixed(5)+', '+c[1].toFixed(5);
+const noRJ=c=>c&&c[0]>=-23.5&&c[0]<=-20.6&&c[1]>=-45.2&&c[1]<=-40.8;
+const linkMapa=c=>'https://www.google.com/maps?q='+c[0]+','+c[1];
+// tira as coordenadas do texto de uma ocorrência (elas vão para lat/lon)
+const tirarCoord=t=>String(t).replace(/https?:\/\/\S*(maps|goo\.gl)\S*/gi,'').replace(RX_DMS,'').replace(RX_DEC,'').replace(/\blat\w*\W{0,3}-?\d{1,2}[.,]\d+\W{1,6}lon\w*\W{0,3}-?\d{1,3}[.,]\d+/gi,'').replace(/[([]\s*(coord\w*|gps|lat\s*\/?\s*lon|localiza\S*)?\s*:?\s*[)\]]/gi,'').replace(/\b(coordenadas?|gps)\s*:?\s*$/i,'').replace(/\s+([.,;:!?])/g,'$1').replace(/\s*[-–,;:]\s*$/,'').replace(/\s{2,}/g,' ').trim();
+const noBR=c=>c&&c[0]>=-34&&c[0]<=5.5&&c[1]>=-74&&c[1]<=-28;
+// numa ocorrência só vale coordenada dentro do Brasil (evita confundir números como "1.500, 2.000")
+const ocCoord=d=>{const c=lerCoord(d);return noBR(c)?{c,txt:ponto(cap(tirarCoord(d)||d))}:{c:null,txt:d}};
+
+function pack(R){const mid=R.id+'-m1',pc=lerCoord(R.coord);
+  return{id:R.id,tipo:R.tipo,redec:+R.redec,redec_nome:REDECS[R.redec]?.[0]||'',data:R.data,vtr:R.vtr,equipe:R.equipe,saida:R.linha[0]?.hora||R.hora,destino:R.mun,cobrade:R.cobrade,hora_atualizacao:R.hora,situacao_atual:R.atual||R.sitOp,status:R.status,lat:pc?pc[0]:'',lon:pc?pc[1]:'',boletim:R.texto,
+  sisgeo_vinculado:R.sgv||'',sisgeo_evento:R.sge||'',sisgeo_ocorrencia:R.sgo||'',
+  linha:R.linha.map((l,i)=>({ordem:i+1,hora:l.hora,texto:l.texto})),
+  municipios:R.mun?[{id:mid,municipio:R.mun,redec_municipio:REDEC_DE(R.mun),bairro:'',rua:'',cobrade:R.cobrade,atendidas:R.atend,pendencias:'',
+    desabrigados:num(R.desabrig),desabrigados_txt:R.desabrig,desalojados:num(R.desaloj),desalojados_txt:R.desaloj,afetados:num(R.afet),afetados_txt:R.afet,obitos:num(R.obitos),obitos_txt:R.obitos,
+    pontos_apoio:num(R.apoio),pontos_apoio_txt:R.apoio,abrigos:num(R.abrigos),abrigos_txt:R.abrigos,se:R.se,se_obs:'',ajuda:R.ajuda,ajuda_obs:'',fonte:R.fonte,
+    feridos:num(R.feridos),feridos_txt:R.feridos,desaparecidos:num(R.desaparec),desaparecidos_txt:R.desaparec,danos_materiais:R.danosMat,locais_afetados:R.locais,situacao_operacional:R.sitOp,evento:R.evento,cenario:R.cenario,texto_original:R.texto,
+    ocorrencias:R.ocs.map((d0,i)=>{const {c,txt:d}=ocCoord(d0),t=TIPOS.find(([re])=>re.test(norm(d)));return{id:R.id+'-o'+(i+1),tipo:t?t[1]:'',gravidade:t?t[2]:'',status:R.atend==='Sim'?'Atendida':'Pendente',descricao:d,lat:c?c[0]:'',lon:c?c[1]:''}})}]:[]}}
+let ocupado=false;
+const pendentes=()=>S.atq.length+S.rs.filter(r=>r.rev>(r.srev||0)).length+S.del.length+S.ls.filter(r=>r.rev>(r.srev||0)).length+S.lsDel.length;
+async function sync(manual){
+  if(ocupado)return;
+  if(!S.cfg.url||!S.cfg.token){if(manual)toast('Configure a planilha no menu ☰');topo();return}
+  const sujas=S.rs.filter(r=>r.rev>(r.srev||0)),sujasL=S.ls.filter(r=>r.rev>(r.srev||0));
+  if(!sujas.length&&!S.del.length&&!sujasL.length&&!S.lsDel.length&&!S.atq.length){if(manual)toast('Tudo já está na planilha');topo();return}
+  if(!navigator.onLine){if(manual)toast('Sem internet: fica na fila e sobe sozinho depois');topo();return}
+  ocupado=true;topo();let falhas=0,erro='';
+  const post=async b=>{const r=await fetch(S.cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:S.cfg.token,operador:S.cfg.operador},b))});const j=await r.json();if(!j.ok)throw new Error(j.erro||'recusado');return j};
+  if(S.del.length){const d=S.del.slice();try{await post({missoes:[],excluidas:d});S.del=S.del.filter(x=>!d.includes(x))}catch(e){falhas++;erro=e.message||'sem conexão'}}
+  for(const r of sujas){const rev=r.rev;try{await post({missoes:[pack(r)],excluidas:[]});r.srev=rev;r.erro=''}catch(e){falhas++;r.erro=e.message||'sem conexão';erro=r.erro}}
+  // dados dos órgãos (CEMADEN-RJ, CGREE, CESTAD, FE-SEDEC) e links de imprensa
+  if(S.lsDel.length){const d=S.lsDel.slice();try{await post({acao:'excluir_lanc',ids:d});S.lsDel=S.lsDel.filter(x=>!d.includes(x))}catch(e){falhas++;erro=e.message||'sem conexão'}}
+  for(let i=0;i<sujasL.length;i+=40){const lote=sujasL.slice(i,i+40),revs=lote.map(r=>r.rev);
+    try{const j=await post({acao:'lancar',lancamentos:lote.map(packL)});const rec={};(j.recusados||[]).forEach(x=>rec[x.id]=x.erro);
+      lote.forEach((r,k)=>{if(rec[r.id]){r.erro=rec[r.id];falhas++;erro=r.erro}else if((j.aceitos||[]).includes(r.id)){r.srev=revs[k];r.erro=''}})}
+    catch(e){falhas++;erro=e.message||'sem conexão';lote.forEach(r=>r.erro=erro)}}
+  // avisos de "todas as ocorrências atendidas" (depois dos boletins, para valer sobre eles)
+  const msgAt=[];
+  for(const a of S.atq.slice()){try{const j=await post({acao:'atender',municipio:a.municipio,data:a.data});S.atq=S.atq.filter(x=>x.id!==a.id);msgAt.push('✓ '+j.municipio+' em '+dataBR(j.data)+': '+(j.marcadas?j.marcadas+' ocorrência(s) marcada(s) como atendida(s)':'as ocorrências já estavam atendidas'))}
+    catch(e){if(/município|data|não há boletim|não é da REDEC|não altera/i.test(e.message||'')){S.atq=S.atq.filter(x=>x.id!==a.id);msgAt.push('⚠️ '+a.municipio+': '+e.message)}else{falhas++;erro=e.message||'sem conexão'}}}
+  ocupado=false;salvar();topo();lista();
+  if(falhas)toast('Não foi para a planilha: '+erro);else if(msgAt.length)toast(msgAt.join(' · '));else if(manual||sujas.length||sujasL.length)toast('✓ Na planilha');
+}
+addEventListener('online',()=>sync(false));setInterval(()=>{if(pendentes())sync(false)},60000);
+
+/* ---------- telas ---------- */
+function topo(){
+  $('b-painel').href=linkPainel();
+  $('t2').textContent='SECRETARIA DE ESTADO DE DEFESA CIVIL - RJ';
+  const pb=$('perfil-bar'),pn=perfilNome();pb.className='perfil-bar'+(pn?'':' sem');
+  pb.innerHTML=pn?`👤 Perfil conectado: <b>${esc(pn)}</b>${S.cfg.operador?`<small>Operador: ${esc(S.cfg.operador)}</small>`:''}`:`👤 Perfil conectado: <b>nenhum</b><button data-a="config">Configurar</button>`;
+  const p=pendentes(),e=$('sinc');e.hidden=false;
+  e.textContent=ocupado?'⟳ enviando':!S.cfg.url?'sem planilha':p?'⏳ '+p+' na fila':'✓ planilha';
+}
+function telaColar(){
+  $('main').innerHTML=`${!S.cfg.url||!S.cfg.token?`<div class="card alerta"><b>Falta ligar a planilha.</b> Sem isso os registros ficam só neste aparelho.<div class="acoes"><button class="b pri" data-a="config">⚙️ Configurar agora</button></div></div>`:''}
+  ${ehOrgao()||S.cfg.perfil==='PAINEL'?'':cardIAQ()+cardSaidas()+cardIA()}
+  <section class="card">
+    ${ehOrgao()?`<h1>Colar dados <span class="perfil">${esc(nomeOrgao())}</span></h1>
+    <p class="dica">Monte os dados na sua IA com o prompt do ${esc(nomeOrgao())} (menu ☰) e cole aqui a resposta inteira. Pode ter vários municípios de uma vez.${S.cfg.perfil==='CGREE'?' A planilha de interrupções da CGREE também pode ser colada direto aqui (copie as linhas com o cabeçalho), sem passar pela IA.':''}</p>`
+    :S.cfg.perfil==='FESEDEC'||S.cfg.perfil==='ADMIN'?`<h1>Colar boletim ou dados <span class="perfil">${esc(nomeOrgao())}</span></h1>
+    <p class="dica">Cole o boletim de uma REDEC (mobilização ou informe) ou a resposta de um dos prompts dos órgãos (SISGEO, deslocamentos, ajuda humanitária, rio, chuva, energia). O app reconhece qual é.</p>`
+    :`<h2>Já tem o boletim pronto?</h2>
+    <p class="dica">Se o boletim já veio montado (de outra REDEC ou do prompt antigo, com o bloco #DADOS), cole aqui. Não passa pela IA.</p>`}
+    ${ehOrgao()?'':`<p class="dica">Para avisar que as ocorrências de um município já foram atendidas, basta escrever aqui, por exemplo: <i>todas as ocorrências de Barra Mansa do dia 27/11 foram atendidas</i>.</p>`}
+    <textarea id="colar" class="colar" placeholder="${ehOrgao()?'Cole aqui a resposta da IA…':'Cole aqui o boletim ou o informe…'}" aria-label="Texto colado"></textarea>
+    <div class="acoes"><button class="b" data-a="colar-clip">📋 Colar</button><button class="b pri grande" data-a="ler">Ler e conferir →</button></div>
+    ${S.cfg.perfil==='CGREE'||ehAdm()?`<div class="acoes"><label class="b" style="cursor:pointer">📎 Abrir arquivo (CSV ou Excel)<input type="file" id="arq-csv" accept=".csv,.tsv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf" hidden></label><span class="dica" style="align-self:center;margin:0">planilha de interrupções da CGREE</span></div>`:''}
+    <div class="acoes"><button class="b" data-a="imprensa">🔗 Enviar link de imprensa ou rede social</button></div>
+  </section>
+  <section class="card"><h2>Registros deste aparelho</h2><div id="lista"></div></section>`;
+  lista();
+}
+const icone=r=>r.tipo==='Informe'?'📨':'🚨';
+const dm=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
+function estado(r){return r.erro&&r.rev>(r.srev||0)?['err','⚠️ recusado']:r.rev>(r.srev||0)?['fila','⏳ na fila']:['ok','✓ planilha']}
+function lista(){const el=$('lista');if(!el)return;
+  const todos=[...S.rs.filter(r=>!(r.remoto&&!r.v)).map(r=>({r,em:r.em||0})),...S.ls.map(r=>({r,em:r.em||0,l:1}))].sort((a,b)=>b.em-a.em).slice(0,60);
+  if(!todos.length){el.innerHTML='<p class="dica">Nada enviado ainda.</p>';return}
+  el.innerHTML=todos.map(({r,l})=>{const [c,t]=estado(r);
+    if(l)return`<button class="item" data-a="ver-l" data-id="${esc(r.id)}"><span class="ic">${ICONE_T[r.tipo]||'📈'}</span><span class="tx"><b>${esc(r.municipio||(r.extra&&r.extra.estado?'Estado (todos)':'Município?'))}</b><small>${esc(r.orgao)} · ${esc(ROT_T[r.tipo]||r.tipo)} · ${esc(dmhm(r.hora))}${resumoL(r)?' · '+esc(resumoL(r)):''}</small></span><span class="st ${c}">${t}</span></button>`;
+    return`<button class="item" data-a="ver" data-id="${esc(r.id)}"><span class="ic">${icone(r)}</span><span class="tx"><b>${esc(r.mun||'Município?')}</b><small>REDEC ${esc(r.redec)} · ${esc(dm(r.data))} · ${esc(r.hora)}${r.v>1?' · versão '+r.v:''}${r.tipo==='Mobilização'&&r.status==='Encerrada'?' · encerrada':''}${r.remoto?' · ☁️ da planilha':''}</small></span><span class="st ${c}">${t}</span></button>`}).join('');
+}
+const OPC={sgv:['','Sim','Não'],se:['','Não','Sim – SE Nível I','Sim – SE Nível II','Sim','Em avaliação'],ajuda:['','Não','Sim','Em avaliação'],atend:['','Sim','Não']};
+const CAMPOS_ED=[['tipo','Tipo','tipo'],['redec','REDEC','redec'],['data','Data','date'],['hora','Hora','time'],['mun','Município','mun','f'],['vtr','VTR','text','','mob'],['status','Status','status','','mob'],['equipe','Equipe','text','f','mob'],['locais','Locais afetados','text','f'],['coord','📍 Coordenadas do local (lat, lon)','coord','f'],['evento','Evento'],['cobrade','COBRADE'],
+  ['desabrig','Desabrigados'],['desaloj','Desalojados'],['afet','Afetados'],['obitos','Óbitos'],['feridos','Feridos'],['desaparec','Desaparecidos'],['apoio','Pontos de apoio'],['abrigos','Abrigos'],
+  ['se','Situação de Emergência','opc'],['ajuda','Ajuda humanitária','opc'],['atend','Ocorrências atendidas?','opc'],['sgv','Vinculada a evento SISGEO?','opc'],['sge','Nº do evento SISGEO'],['sgo','Nº da(s) ocorrência(s) SISGEO'],['ocs','Ocorrências (uma por linha)','area','f'],['danosMat','Danos materiais','area','f'],['atual','Situação atual','area','f'],['fonte','Fonte','text','f']];
+function campo([k,rot,tp='text',larg='',so]){
+  if(so==='mob'&&ED.tipo!=='Mobilização')return'';
+  const v=k==='ocs'?ED.ocs.join('\n'):ED[k]??'',cl=larg?' class="f"':'';let inp;
+  if(tp==='tipo')inp=`<select data-k="tipo"><option ${v==='Mobilização'?'selected':''}>Mobilização</option><option ${v==='Informe'?'selected':''}>Informe</option></select>`;
+  else if(tp==='status')inp=`<select data-k="status">${['Ativa','Encerrada'].map(o=>`<option ${v===o?'selected':''}>${o}</option>`).join('')}</select>`;
+  else if(tp==='redec')inp=`<select data-k="redec"><option value="">—</option>${Object.keys(REDECS).map(r=>`<option value="${r}" ${v==r?'selected':''}>${r} – ${REDECS[r][0]}</option>`).join('')}</select>`;
+  else if(tp==='mun')inp=`<select data-k="mun"><option value="">— escolha —</option>${v&&!REDEC_DE(v)?`<option selected>${esc(v)}</option>`:''}${Object.entries(REDECS).map(([r,[n,ms]])=>`<optgroup label="REDEC ${r} – ${n}">${ms.map(m=>`<option ${m===v?'selected':''}>${m}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  else if(tp==='opc'){const o=OPC[k],lista=v&&!o.includes(v)?[...o,v]:o;inp=`<select data-k="${k}" class="${v?'':'vazio'}">${lista.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${x?esc(k==='se'&&x==='Sim'?'Sim (nível não informado)':x):'Não informado'}</option>`).join('')}</select>`}
+  else if(tp==='coord'){const c=lerCoord(v);inp=`<input data-k="coord" type="text" inputmode="decimal" value="${esc(v)}" placeholder="-22.54321, -44.12345 ou link do mapa">
+    <span class="acoes" style="margin-top:6px"><button type="button" class="b" data-a="geo">📍 Usar minha localização</button>${c?`<a class="b" href="${linkMapa(c)}" target="_blank" rel="noopener">🗺️ Ver no mapa</a>`:''}</span>
+    <small class="dica">Ponto da equipe ou da situação no painel. Para marcar uma ocorrência, ponha as coordenadas na linha dela: <i>Deslizamento na Rua A (-22.54321, -44.12345)</i>.</small>`}
+  else if(tp==='area')inp=`<textarea data-k="${k}" rows="${k==='ocs'?Math.max(3,ED.ocs.length+1):3}">${esc(v)}</textarea>`;
+  else inp=`<input data-k="${k}" type="${tp}" value="${esc(v)}"${NUMERICOS.includes(k)?' inputmode="numeric"':''}>`;
+  return`<label${cl}>${rot}${inp}</label>`;
+}
+function telaConferir(){
+  const id=ED._id||chave(ED),ant=S.rs.find(r=>r.id===id),av=avisos(ED);
+  $('main').innerHTML=`<section class="card">
+    <div class="cab"><span class="tag">${icone(ED)} ${ED.tipo}</span><span class="dica">${ant?'Atualiza o registro já enviado (vai para a versão '+((ant.v||1)+1)+')':'Registro novo'}</span></div>
+    ${ED._ia?`<p class="iainfo">✨ Campos preenchidos pela IA${ED._ia.modelo?' ('+esc(ED._ia.modelo.split('/').pop())+(ED._ia.reserva?', modelo reserva':'')+', '+(ED._ia.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${ED._ia.faltando.length?`<ul class="avisos">${ED._ia.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`:''}
+    ${ED._mud?`<div class="okmsg">➕ Nesta atualização:<ul style="margin:4px 0 0;font-weight:400">${ED._mud.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:av.length?`<ul class="avisos">${av.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p class="okmsg">✓ Tudo identificado. Confira e envie.</p>'}
+    <div class="campos">${CAMPOS_ED.map(campo).join('')}</div>
+    ${ED.linha.length?`<details><summary>Linha do tempo (${ED.linha.length} registros)</summary><ol class="lt">${ED.linha.map(l=>`<li><b>${esc(l.hora)}</b> ${esc(l.texto)}</li>`).join('')}</ol></details>`:''}
+    <details><summary>Texto que vai para a planilha</summary><pre>${esc(ED.texto)}</pre></details>
+  </section>
+  <div class="rodape"><button class="b" data-a="cancelar">✕ Cancelar</button><button class="b ok" data-a="enviar">✓ Enviar para a planilha</button></div>`;
+  $('main').scrollTop=0;
+}
+function render(){topo();if(!ED&&!ED2&&!ED3&&!ED4&&!ED5&&REG_VOLTA){ED5=REG_VOLTA;REG_VOLTA=null}ED?telaConferir():ED2?telaConfOrg():ED3?telaAtender():ED4?telaAtualizar():ED5?telaRegistros():telaColar()}
+function enviar(){
+  if(!ED.mun){toast('Escolha o município');return}if(!ED.redec){toast('Escolha a REDEC');return}
+  // corrigiu um número ou campo na conferência: leva a correção também para o texto do boletim
+  // registro novo vindo da IA: compara com o que a IA preencheu (_base) para levar a correção ao texto
+  const ori=ED._id&&S.rs.find(r=>r.id===ED._id)||ED._base;
+  if(ori&&ED.texto&&!ED._mud){const L=String(ED.texto).split('\n');let mud=0;
+    for(const k in TXT_CAMPO)if(String(ED[k]??'')!==String(ori[k]??'')&&ED[k]!==undefined&&trocaCampo(L,TXT_CAMPO[k],ED[k]))mud=1;
+    if(ED.atual&&ED.atual!==ori.atual&&ED.tipo!=='Informe'){poeAtual(L,ED.atual);mud=1}
+    if(mud)ED.texto=L.join('\n')}
+  gravar(ED);
+}
+// grava um registro de REDEC (novo, corrigido ou atualização de saída) e manda para a fila
+function gravar(X,msg){
+  const id=X._id||chave(X),i=S.rs.findIndex(r=>r.id===id),ant=i>=0?S.rs[i]:null;
+  const R=Object.assign({},X,{id,v:(ant?.v||0)+1,rev:(ant?.rev||0)+1,srev:ant?.srev||0,erro:'',em:Date.now()});
+  R.aberta=X._fim||X.remoto||ant?.remoto?false:R.tipo==='Mobilização'?R.status!=='Encerrada':ant?ant.aberta!==false:true;
+  delete R._id;delete R._mud;delete R._fim;delete R._ia;delete R._base;
+  if(X._iaq){S.iaq=S.iaq.filter(q=>q.id!==X._iaq);delete R._iaq}
+  if(i>=0)S.rs.splice(i,1);S.rs.unshift(R);S.del=S.del.filter(x=>x!==id);ED=null;ED4=null;salvar();render();
+  toast(msg||(S.cfg.url?(navigator.onLine?'Enviando…':'Sem sinal: fica na fila'):'Guardado neste aparelho'));sync(false);
+}
+
+/* ---------- saída em andamento: lançar só a atualização do momento ---------- */
+const abertas=()=>S.rs.filter(r=>r.aberta&&!(r.tipo==='Mobilização'&&r.status==='Encerrada')&&(Date.now()-new Date(r.data+'T12:00').getTime())<4*864e5).sort((a,b)=>(b.em||0)-(a.em||0));
+const hTxt=h=>{const [H,M]=String(h||'').split(':');return H?(+H)+'h'+(M&&M!=='00'?M:''):''};
+const RX_LT=/^(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*h?\s*[:–-]\s*(.{3,})$/;
+const tiraIni=l=>semAst(String(l)).replace(/^[^\p{L}\p{N}]+/u,'').trim();
+function cardSaidas(){const A=abertas();if(!A.length)return'';
+  return`<section class="card saida"><h2>🟢 ${A.length>1?'Saídas em andamento':'Saída em andamento'}</h2>${A.map(r=>{const u=r.linha&&r.linha.length?r.linha[r.linha.length-1]:null;
+    return`<div class="saida__it"><p class="saida__tit">${icone(r)} <b>${esc(r.mun||'Município?')}</b> · REDEC ${esc(r.redec)} · ${r.tipo==='Informe'?'informe':esc(r.vtr||'mobilização')} · desde ${esc(dm(r.data))} ${esc(r.linha?.[0]?.hora||r.hora)}</p>
+    ${u?`<p class="dica" style="margin:2px 0 8px">Último registro: ${esc(u.hora)} – ${esc(u.texto.length>90?u.texto.slice(0,90)+'…':u.texto)}</p>`:''}
+    <div class="acoes"><button class="b pri" data-a="atualizar" data-id="${esc(r.id)}">➕ Atualizar</button><button class="b" data-a="copiar-txt" data-id="${esc(r.id)}">📋 Copiar boletim</button><button class="b" data-a="encerrar" data-id="${esc(r.id)}">✅ Encerrar</button></div></div>`}).join('')}
+  <p class="dica" style="margin:8px 0 0">Para atualizar, escreva só o fato novo. O app junta com o que já foi enviado, refaz o boletim e atualiza a planilha.</p></section>`}
+function telaAtualizar(){const r=S.rs.find(x=>x.id===ED4.id);if(!r){ED4=null;render();return}
+  $('main').innerHTML=`<section class="card"><div class="cab"><span class="tag">${ED4.fim?'✅ Encerrar saída':'➕ Atualizar saída'}</span><span class="dica">${icone(r)} ${esc(r.mun)} · REDEC ${esc(r.redec)} · ${esc(dm(r.data))}${r.vtr?' · '+esc(r.vtr):''}</span></div>
+  ${ED4.fim?'<p class="dica">Confira a hora e o texto do encerramento. A saída fica como encerrada na planilha e sai da lista de andamento.</p>'
+  :'<p class="dica">Escreva ou cole só o que aconteceu agora, do seu jeito. Exemplo: <i>15h10 reunião com o prefeito, vai decretar SE nível 1, pediu 2 kits de ajuda humanitária, desalojados subiu pra 35, nova queda de árvore na rua B.</i> Toque em <b>✨ Estruturar</b>: a IA separa linha do tempo, números, novas ocorrências e coordenadas, e você confere antes de enviar.</p>'}
+  <div class="campos"><label>Hora do fato<input type="time" id="atu-hora" value="${esc(ED4.hora)}"></label>
+  <label>📍 Coordenadas (opcional)<input type="text" id="atu-coord" inputmode="decimal" value="${esc(ED4.coord||'')}" placeholder="${esc(r.coord||'-22.54321, -44.12345')}"></label></div>
+  <div class="acoes"><button type="button" class="b" data-a="geo" data-alvo="atu">📍 Usar minha localização</button></div>
+  <textarea id="colar" class="colar" placeholder="O que aconteceu…" aria-label="Atualização">${esc(ED4.texto)}</textarea>
+  <div class="acoes"><button class="b" data-a="colar-clip">📋 Colar</button></div>
+  ${r.linha?.length?`<details><summary>Já registrado nesta saída (${r.linha.length})</summary><ol class="lt">${r.linha.map(l=>`<li><b>${esc(l.hora)}</b> ${esc(l.texto)}</li>`).join('')}</ol></details>`:''}
+  ${ED4.fim?'':'<div class="acoes"><button class="b" data-a="enviar-atu">Enviar sem IA (texto livre)</button></div>'}
+  </section><div class="rodape"><button class="b" data-a="cancelar-atu">✕ Cancelar</button>${ED4.fim?'<button class="b ok" data-a="enviar-atu">✅ Encerrar e enviar</button>':'<button class="b ok ia" data-a="ia-atu">✨ Estruturar e conferir</button>'}</div>`;
+  $('main').scrollTop=0}
+function blocoAtu(t){const L=t.split('\n'),i=L.findIndex(l=>/^\W*#\s*ATUALIZA/i.test(semAst(l)));if(i<0)return null;
+  const out=[];for(const l of L.slice(i+1)){if(/^\s*```/.test(l)||/^\W*#\s*DADOS/i.test(semAst(l)))break;out.push(l)}return out}
+const ROT_MUD={coord:'coordenadas',desabrig:'desabrigados',desaloj:'desalojados',afet:'afetados',obitos:'óbitos',feridos:'feridos',desaparec:'desaparecidos',apoio:'pontos de apoio',abrigos:'abrigos',se:'SE',ajuda:'ajuda humanitária',atend:'ocorrências atendidas',sgv:'vínculo SISGEO',sge:'evento SISGEO',sgo:'ocorrência SISGEO',atual:'situação atual',status:'status',cobrade:'COBRADE',evento:'evento',locais:'locais afetados',danosMat:'danos materiais',fonte:'fonte',sitOp:'situação operacional',cenario:'cenário',vtr:'VTR',equipe:'equipe'};
+const TXT_CAMPO={fonte:/^fonte\b/,coord:/^coordenadas/,desabrig:/^n\W{0,3}\s*de desabrigad/,desaloj:/^n\W{0,3}\s*de desalojad/,afet:/^n\W{0,3}\s*de afetad/,obitos:/^n\W{0,3}\s*de obitos/,apoio:/^n\W{0,3}\s*de pontos de apoio/,abrigos:/^n\W{0,3}\s*de abrigos/,se:/^declarou/,ajuda:/^solicitou/,atend:/^todas as ocorrencias/,cobrade:/^cobrade/,vtr:/^vtr\b/,equipe:/^equipe\b/};
+function trocaCampo(L,re,v){const i=L.findIndex(l=>re.test(norm(tiraIni(l))));if(i>=0)L[i]=L[i].replace(/([:?])\s*.*$/,'$1 '+v);return i>=0}
+function poeFato(L,R,hora,txt){const nova='▪️ '+hTxt(hora)+': '+txt;
+  if(R.tipo!=='Informe'){
+    const fimSec=L.findIndex(l=>/COBRADE|SITUA[ÇC][ÃA]O INFORMADA/i.test(l)),lim=fimSec<0?L.length:fimSec;
+    const cab=L.findIndex((l,k)=>k<lim&&/ATUALIZA[ÇC][ÃA]O\s*:/i.test(l)),depoisCab=cab<0?-1:(L[cab+1]!==undefined&&!L[cab+1].trim()?cab+2:cab+1);
+    const idx=[];for(let k=0;k<lim;k++){const m=tiraIni(L[k]).match(RX_LT);if(m&&+m[1]<24)idx.push([k,pad(+m[1])+':'+pad(+(m[2]||0))])}
+    let pos=-1;
+    if(idx.length){const antes=idx.filter(([,h])=>h<=hora);pos=antes.length?antes[antes.length-1][0]+1:idx[0][0]}
+    if(cab>=0&&(pos<0||pos<=cab))pos=depoisCab;
+    if(pos<0&&fimSec>=0){L.splice(fimSec,0,nova,'');return}
+    if(pos>=0){L.splice(pos,0,nova);return}
+  }else{const st=L.findIndex(l=>/^\W*STATUS\b/i.test(semAst(l)));
+    if(st>=0){let k=st+1;while(k<L.length&&L[k].trim())k++;L.splice(k,0,nova);return}
+    const ct=L.findIndex(l=>/segue em contato/i.test(l));if(ct>=0){L.splice(ct,0,nova,'');return}}
+  L.push('',nova)}
+function poeAtual(L,v){const i=L.findIndex(l=>/situa[cç][aã]o atual/i.test(l)&&!/resumo/i.test(l));if(i<0)return;
+  let k=i+1;while(k<L.length&&!L[k].trim())k++;
+  if(k<L.length&&!/:\s*$/.test(tiraIni(L[k]))&&!/^\W*(fonte|#)/i.test(semAst(L[k])))L[k]='▪️ '+v;else L.splice(i+1,0,'','▪️ '+v)}
+function poeOcs(L,novas){if(!novas.length)return;
+  let h=L.findIndex(l=>/^ocorrencias\s*:?\s*$/.test(norm(tiraIni(l))));
+  if(h>=0){let k=h+1,n=0,ult=h;while(k<L.length&&(!L[k].trim()||/^\s*\d+[.)]/.test(L[k]))){const m=L[k].match(/^\s*(\d+)[.)]/);if(m){n=+m[1];ult=k}else if(n)break;k++}
+    L.splice(ult+1,0,...novas.map((o,j)=>(n+j+1)+'. '+o));return}
+  h=L.findIndex(l=>/ocorrencias e danos/.test(norm(l)));
+  if(h>=0){let k=h+1;while(k<L.length&&L[k].trim()&&!L[k].trim().startsWith('👨'))k++;L.splice(k,0,...novas.map(o=>'▪️ '+o))}}
+const listaOcs=v=>v.split(/\s*[;|]\s*/).map(x=>x.replace(/^\d+[.)]\s*/,'').trim()).filter(x=>x.length>2).map(x=>ponto(cap(x)));
+// ia: quando o bloco veio da IA ({modelo,ms,faltando,iaq}), sempre abre a conferência
+function aplicarAtualizacao(id,hora,bruto,fim,coord,ia){
+  const r=S.rs.find(x=>x.id===id);if(!r){toast('Saída não encontrada neste aparelho');return}
+  const t=limpar(bruto),bl=blocoAtu(t);
+  // boletim inteiro colado: confere como hoje, preso a esta saída
+  if(!fim&&!bl&&ehBoletim(t)){ED=Object.assign(ler(t),{_id:r.id});ED4=null;render();return}
+  const R=clone(r);R._id=r.id;R.comDados=true;R.linha||=[];R.ocs||=[];
+  const L=String(R.texto||'').split('\n'),mud=[],fatos=[],soltas=[];let h=hora||agora(),novas=[],mudouAtual=false;
+  for(const l of (bl||t.split('\n'))){const s=tiraIni(l);if(!s)continue;
+    const m=s.match(RX_LT);if(m&&+m[1]<24){fatos.push([pad(+m[1])+':'+pad(+(m[2]||0)),m[3].trim()]);continue}
+    if(!bl){soltas.push(s);continue}
+    const kv=s.match(/^([^:]{2,50}):\s*(.*)$/);if(!kv)continue;
+    const lab=norm(kv[1]).trim(),v=kv[2].trim().replace(/[.;]\s*$/,'');if(!v||vazio(v))continue;
+    if(/^(fato|novidade|o que aconteceu)/.test(lab)){const mf=v.match(RX_LT);if(mf&&+mf[1]<24)fatos.push([pad(+mf[1])+':'+pad(+(mf[2]||0)),mf[3].trim()]);else soltas.push(v);continue}
+    if(/^novas? ocorr/.test(lab)){novas.push(...listaOcs(v));continue}
+    const k=(CHAVES.find(([re])=>re.test(lab))||[])[1];if(!k||['tipo','redec','data','mun'].includes(k))continue;
+    if(k==='hora'){const x=horaHM(v);if(x)h=x;continue}
+    if(k==='ocs'){novas.push(...listaOcs(v));continue}
+    let val=v;
+    if(NUMERICOS.includes(k))val=/^(nao|sem|nenhum|zero)\b/.test(norm(v))?'0':v;
+    else if(k==='se')val=seNorm(v);else if(['ajuda','atend','sgv'].includes(k))val=simNao(v);
+    else if(k==='status')val=/encerr|finaliz|conclu/.test(norm(v))?'Encerrada':'Ativa';
+    else if(k==='coord'){const c=lerCoord(v);if(!c)continue;val=fmtCoord(c)}
+    if(k==='status'&&R.tipo==='Informe')continue;
+    if(String(R[k]??'')===val)continue;
+    R[k]=val;mud.push((ROT_MUD[k]||k)+': '+val);if(TXT_CAMPO[k])trocaCampo(L,TXT_CAMPO[k],val);if(k==='atual'){mudouAtual=true;poeAtual(L,val)}}
+  if(soltas.length)fatos.push([h,soltas.join(' ')]);
+  if(coord){const c=lerCoord(coord);if(!c){toast('Coordenadas não reconhecidas: use graus decimais (ex.: -22.54321, -44.12345)');return}
+    const f=fmtCoord(c);if(f!==R.coord){R.coord=f;mud.push('coordenadas: '+f);if(!trocaCampo(L,/^coordenadas/,f)){const i=L.findIndex(l=>/^\W*VTR\b/i.test(semAst(l)));if(i>=0)L.splice(i+1,0,'📍 Coordenadas: '+f)}}}
+  novas=novas.filter(o=>!R.ocs.some(x=>norm(x)===norm(o)));
+  if(!fatos.length&&!mud.length&&!novas.length&&!coord){toast(bl?'O bloco #ATUALIZAÇÃO não trouxe nada novo':'Escreva o que aconteceu');return}
+  for(const [hh,tx] of fatos){const f=ponto(cap(tx));let p=R.linha.length;while(p>0&&R.linha[p-1].hora>hh)p--;R.linha.splice(p,0,{hora:hh,texto:f});poeFato(L,R,hh,f)}
+  if(fatos.length){const ult=fatos.map(f=>f[0]).sort().pop();if(!R.hora||ult>=R.hora||R.data!==hoje())R.hora=ult;trocaCampo(L,/^horario da atualizacao/,hTxt(R.hora));
+    if(!mudouAtual&&R.tipo!=='Informe'){R.atual=ponto(cap(fatos[fatos.length-1][1]));poeAtual(L,R.atual)}}
+  if(novas.length){R.ocs.push(...novas);poeOcs(L,novas);mud.push('novas ocorrências: '+novas.join(' '))}
+  if(fim){if(R.tipo!=='Informe')R.status='Encerrada';R._fim=true}
+  R.texto=L.join('\n');
+  if(ia){R._ia=ia;if(ia.iaq)R._iaq=ia.iaq}
+  if(ia||mud.length&&!(mud.length===1&&mud[0].startsWith('coordenadas')&&!bl)){ED=R;ED._mud=[...fatos.map(f=>f[0]+' – '+ponto(cap(f[1]))),...mud];ED4=null;render();toast('Confira o que mudou e envie');return}
+  gravar(R,fim?'Saída encerrada':(S.cfg.url?(navigator.onLine?'Atualização enviada':'Sem sinal: a atualização fica na fila'):'Atualização guardada neste aparelho'));
+}
+/* ---------- registros da planilha: abrir e corrigir o que foi enviado de qualquer aparelho ---------- */
+const podeRegistros=()=>ehAdm()||S.cfg.perfil==='REDEC';
+async function getJ(params){const u=S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+'t='+encodeURIComponent(S.cfg.token)+'&'+new URLSearchParams(Object.assign({},params,{_:Date.now()}));
+  const r=await fetch(u,{cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.erro||'recusado');return j}
+// linha da planilha → registro do app
+function daPlanilha(j){const m=j.missao,u=(j.municipios||[])[0]||{},tx=v=>v===undefined||v===null?'':String(v),n=(t,v)=>tx(t)!==''?tx(t):tx(v);
+  const ocs=(j.ocorrencias||[]).slice().sort((a,b)=>(+String(a.oc_id).split('-o').pop()||0)-(+String(b.oc_id).split('-o').pop()||0)).map(o=>tx(o.lat)&&tx(o.lon)?tx(o.descricao).replace(/\.$/,'')+' ('+fmtCoord([+o.lat,+o.lon])+').':tx(o.descricao)).filter(Boolean);
+  return{id:tx(m.missao_id),tipo:tx(m.tipo)||'Mobilização',redec:tx(+m.redec),data:tx(m.data).slice(0,10),vtr:tx(m.vtr),equipe:tx(m.equipe),hora:tx(m.hora_atualizacao),mun:tx(u.municipio||m.destino),cobrade:tx(m.cobrade||u.cobrade),
+    atual:tx(m.situacao_atual),coord:tx(m.lat)&&tx(m.lon)?fmtCoord([+m.lat,+m.lon]):'',status:tx(m.status)||(m.tipo==='Informe'?'':'Ativa'),texto:tx(m.boletim)||tx(u.texto_original),sgv:tx(m.sisgeo_vinculado),sge:tx(m.sisgeo_evento),sgo:tx(m.sisgeo_ocorrencia),
+    linha:(j.linha||[]).slice().sort((a,b)=>(+a.ordem||0)-(+b.ordem||0)).map(l=>({hora:tx(l.hora),texto:tx(l.texto)})),
+    atend:tx(u.atendidas),desabrig:n(u.desabrigados_txt,u.desabrigados),desaloj:n(u.desalojados_txt,u.desalojados),afet:n(u.afetados_txt,u.afetados),obitos:n(u.obitos_txt,u.obitos),apoio:n(u.pontos_apoio_txt,u.pontos_apoio),abrigos:n(u.abrigos_txt,u.abrigos),
+    se:tx(u.se),ajuda:tx(u.ajuda),fonte:tx(u.fonte),feridos:n(u.feridos_txt,u.feridos),desaparec:n(u.desaparecidos_txt,u.desaparecidos),danosMat:tx(u.danos_materiais),locais:tx(u.locais_afetados),sitOp:tx(u.situacao_operacional),evento:tx(u.evento),cenario:tx(u.cenario),ocs,comDados:true}}
+// guarda neste aparelho uma cópia já sincronizada (não reenvia nada)
+function guardarCopia(R){const i=S.rs.findIndex(x=>x.id===R.id),ant=i>=0?S.rs[i]:null,rv=Math.max(ant?.rev||0,1);
+  const C=Object.assign({},R,{v:ant?.v||0,rev:rv,srev:rv,erro:'',em:ant?.em||Date.now(),remoto:ant?!!ant.remoto:true,aberta:ant?ant.aberta:false});
+  if(i>=0)S.rs.splice(i,1,C);else S.rs.push(C);salvar();return C}
+// antes de corrigir ou atualizar um registro deste aparelho: se alguém mudou na planilha, traz a versão de lá
+async function maisRecente(id){const r=S.rs.find(x=>x.id===id);
+  if(!r||!S.cfg.url||!S.cfg.token||!navigator.onLine||!podeRegistros()||r.rev>(r.srev||0))return r;
+  try{const j=await Promise.race([getJ({so:'registro',id}),new Promise((_,x)=>setTimeout(()=>x(new Error('tempo')),7000))]);
+    const R=daPlanilha(j);let dif=true;try{dif=JSON.stringify(pack(R))!==JSON.stringify(pack(Object.assign({linha:[],ocs:[]},r)))}catch(_){}
+    if(dif){Object.assign(r,R);salvar();toast('Trouxe a versão mais recente da planilha')}}catch(e){}
+  return r}
+function telaRegistros(){const E=ED5;
+  $('main').innerHTML=`<section class="card"><div class="cab"><span class="tag">🗂️ Registros da planilha</span><span class="dica">${ehAdm()?'todas as REDECs':'REDEC '+esc(S.cfg.redec||'')}</span></div>
+  <p class="dica">Boletins e informes já enviados, de qualquer aparelho. Abra um para corrigir, inclusive os encerrados. Ao enviar, a planilha substitui o registro, sem duplicar.</p>
+  <div class="campos"><label>Período<select data-r="dias">${[[7,'7 dias'],[30,'30 dias'],[60,'60 dias'],[180,'6 meses'],[365,'1 ano']].map(([v,t])=>`<option value="${v}"${+E.dias===v?' selected':''}>${t}</option>`).join('')}</select></label>
+  ${ehAdm()?`<label>REDEC<select data-r="redec"><option value="">Todas</option>${Object.keys(REDECS).map(k=>`<option value="${k}"${String(E.redec)===k?' selected':''}>REDEC ${k} – ${esc(REDECS[k][0])}</option>`).join('')}</select></label>`:''}
+  <label>Buscar<input type="search" data-r="q" value="${esc(E.q||'')}" placeholder="município, VTR, situação…"></label></div>
+  <div id="reg-lista">${listaRegistros()}</div></section>
+  <div class="rodape"><button class="b" data-a="reg-voltar">← Voltar</button><button class="b" data-a="reg-carregar">⟳ Recarregar</button></div>`}
+function listaRegistros(){const E=ED5;
+  if(E.carregando)return'<p class="dica">Buscando na planilha…</p>';if(E.erro)return`<ul class="avisos"><li>${esc(E.erro)}</li></ul>`;if(!E.lista)return'';
+  const q=norm(E.q||''),L=E.lista.filter(r=>!q||norm([r.municipios.join(' '),r.vtr,r.situacao,r.operador,'redec '+r.redec,r.status,r.tipo].join(' ')).includes(q));
+  if(!L.length)return'<p class="dica">Nenhum registro nesse filtro.</p>';
+  return`<p class="dica">${L.length} registro(s)</p>`+L.map(r=>`<div class="reg"><p class="saida__tit">${r.tipo==='Informe'?'📨':'🚨'} <b>${esc(r.municipios.join(', ')||'—')}</b> · REDEC ${esc(r.redec)} · ${esc(dm(r.data))} ${esc(r.hora)}${r.vtr?' · '+esc(r.vtr):''}${r.tipo!=='Informe'?` · <b>${esc(r.status||'—')}</b>`:''}</p>
+    <p class="dica" style="margin:2px 0 6px">${esc(r.situacao)}${r.operador?' · enviado por '+esc(r.operador):''}</p>
+    <div class="acoes"><button class="b pri" data-a="reg-abrir" data-id="${esc(r.id)}">✏️ Corrigir</button>${r.tipo!=='Informe'&&r.status!=='Encerrada'?`<button class="b" data-a="reg-atualizar" data-id="${esc(r.id)}">➕ Atualizar</button>`:''}<button class="b" data-a="reg-copiar" data-id="${esc(r.id)}">📋 Copiar</button><button class="b" data-a="reg-excluir" data-id="${esc(r.id)}">🗑️ Excluir</button></div></div>`).join('')}
+async function carregarRegistros(){if(!ED5)return;
+  if(!S.cfg.url||!S.cfg.token){ED5.erro='Configure a planilha no menu ☰.';render();return}
+  if(!navigator.onLine){ED5.erro='Sem internet: esta lista vem da planilha.';render();return}
+  ED5.carregando=true;ED5.erro='';render();
+  try{const j=await getJ(Object.assign({so:'registros',dias:ED5.dias},ED5.redec?{redec:ED5.redec}:{}));
+    if(!Array.isArray(j.registros))throw new Error('A planilha ainda está com o Apps Script antigo. Instale o código novo (setup e Nova versão) para usar esta lista.');ED5.lista=j.registros}
+  catch(e){ED5.erro=e.message||'Não consegui buscar na planilha.'}
+  if(ED5){ED5.carregando=false;render()}}
+async function abrirRegistro(id,modo){toast('Abrindo…');let j;
+  try{j=await getJ({so:'registro',id})}catch(e){toast(e.message||'Sem conexão');return}
+  const loc=S.rs.find(x=>x.id===id),C=loc&&loc.rev>(loc.srev||0)?loc:guardarCopia(daPlanilha(j));
+  if(C===loc&&loc.rev>(loc.srev||0))toast('Há alteração deste aparelho ainda não enviada: abrindo a versão daqui');
+  if(modo==='copiar'){copiar(C.texto||'','Boletim copiado');return}
+  REG_VOLTA=ED5;ED5=null;
+  if(modo==='atualizar')ED4={id,hora:agora(),texto:''};else ED=Object.assign(clone(C),{_id:id,comDados:true});
+  render()}
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.r;if(!k||!ED5||k!=='q')return;ED5.q=e.target.value;const el=$('reg-lista');if(el)el.innerHTML=listaRegistros()});
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.r;if(!k||!ED5||k==='q')return;ED5[k]=e.target.value;carregarRegistros()});
+
+function escolherSaida(t){const A=abertas();
+  if(!A.length){toast('Nenhuma saída em andamento neste aparelho. Cole o boletim completo.');return}
+  if(A.length===1){aplicarAtualizacao(A[0].id,agora(),t,false);return}
+  PEND_ATU=t;folha(`<h2>Qual saída você está atualizando?</h2><div class="menu">${A.map(r=>`<button class="b" data-a="saida-esc" data-id="${esc(r.id)}">${icone(r)} ${esc(r.mun)} · REDEC ${esc(r.redec)} · ${esc(dm(r.data))}${r.vtr?' · '+esc(r.vtr):''}</button>`).join('')}<button class="b" data-a="fechar">Cancelar</button></div>`)}
+
+/* ---------- IA integrada (piloto) ----------
+   O texto livre vai para o Apps Script da planilha piloto (acao:'estruturar'), que chama o Groq com a chave
+   guardada lá. A resposta vem em JSON (campos fixos) e é convertida aqui no mesmo boletim + #DADOS (ou no
+   mesmo bloco #ATUALIZAÇÃO) que o app sempre leu. Daí em diante é a conferência de sempre. */
+let IA_OCUP=false;
+const IA_TEMPO=50000;
+const nv=v=>v===null||v===undefined?'':String(v).trim();
+// a IA às vezes esquece o sinal: no RJ lat 20–24 e lon 40–46 viram negativas (mesma regra do lerCoord)
+const temCoord=o=>{if(!(o&&typeof o.lat==='number'&&typeof o.lon==='number'&&isFinite(o.lat)&&isFinite(o.lon)))return false;
+  if(o.lat>=20&&o.lat<=24)o.lat=-o.lat;if(o.lon>=40&&o.lon<=46)o.lon=-o.lon;return true};
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+// privacidade: troca os nomes da lista por [P1], [P2]… antes de sair do aparelho e desfaz na volta
+function privar(t){if(!S.priv.on)return{t,mapa:[]};const mapa=[];
+  S.priv.nomes.split('\n').map(s=>s.trim()).filter(s=>s.length>=3).sort((a,b)=>b.length-a.length).forEach(n=>{
+    const re=new RegExp(reEsc(n).replace(/\s+/g,'\\s+'),'gi');if(t.search(re)<0)return;const tag='[P'+(mapa.length+1)+']';t=t.replace(re,tag);mapa.push([tag,n])});
+  return{t,mapa}}
+function despriv(o,mapa){if(!mapa.length)return o;
+  if(typeof o==='string'){let s=o;mapa.forEach(([tag,n])=>{s=s.split(tag).join(n)});return s}
+  if(Array.isArray(o))return o.map(x=>despriv(x,mapa));
+  if(o&&typeof o==='object'){const r={};for(const k in o)r[k]=despriv(o[k],mapa);return r}return o}
+function ctxIA(r,horaFato){const rd=String(S.cfg.redec||(r&&r.redec)||''),c={hoje:dataBR(hoje()),agora:agora()};
+  if(REDECS[rd]){c.redec=+rd;c.redec_nome=REDECS[rd][0];c.municipios=REDECS[rd][1].join(', ')}
+  if(horaFato)c.hora_fato=horaFato;
+  if(r){const u=r.linha&&r.linha.length?r.linha[r.linha.length-1]:null;c.saida={municipio:r.mun||'',vtr:r.vtr||'',data:dataBR(r.data),ultimo:u?u.hora+' – '+u.texto:''}}
+  return c}
+const erroIA=(m,codigo,espera)=>Object.assign(new Error(m),{codigo,espera:espera||0});
+async function chamarIA1(modo,texto,ctx){
+  if(!S.cfg.url||!S.cfg.token)throw erroIA('Configure a planilha piloto e o código no menu ☰','config');
+  if(!navigator.onLine)throw erroIA('Sem internet','rede');
+  const p=privar(texto),ac=new AbortController(),tm=setTimeout(()=>ac.abort(),IA_TEMPO),t0=Date.now();let j;
+  try{const r=await fetch(S.cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ac.signal,
+      body:JSON.stringify({acao:'estruturar',token:S.cfg.token,operador:S.cfg.operador,modo,texto:p.t,contexto:ctx})});j=await r.json()}
+  catch(e){throw erroIA(e.name==='AbortError'?'A IA demorou demais para responder':'Sem conexão com a planilha','rede')}
+  finally{clearTimeout(tm)}
+  if(!j||!j.ok)throw erroIA((j&&j.erro)||'A IA não respondeu',(j&&j.codigo)||'ia',j&&j.espera);
+  if(!j.dados)throw erroIA('A planilha piloto ainda não tem o IA.gs instalado','config');
+  j.dados=despriv(j.dados,p.mapa);j.ms=Date.now()-t0;return j} // tempo que o agente esperou, ida e volta
+// limite do plano grátis: espera o que o Groq pediu (até 40 s) e tenta de novo, no máximo 2 vezes
+async function chamarIA(modo,texto,ctx,aviso){
+  for(let n=0;;n++){try{return await chamarIA1(modo,texto,ctx)}
+    catch(e){if(e.codigo!=='limite'||n>=2||e.espera>40)throw e;
+      const s=Math.max(3,e.espera||10);aviso&&aviso('IA ocupada (limite grátis). Tentando de novo em '+s+' s…');await new Promise(ok=>setTimeout(ok,s*1000))}}}
+const hIA=h=>horaHM(nv(h))||'';
+const ocLinha=o=>{const d=cap(nv(o.descricao).replace(/[.;\s]+$/,''));return temCoord(o)?d+' ('+fmtCoord([o.lat,o.lon])+').':ponto(d)};
+const MAPA_NUM=[['desabrigados','DESABRIGADOS','Nº de desabrigados'],['desalojados','DESALOJADOS','Nº de desalojados'],['afetados','AFETADOS','Nº de afetados'],['obitos','ÓBITOS','Nº de óbitos'],
+  ['feridos','FERIDOS'],['desaparecidos','DESAPARECIDOS'],['pontos_apoio','PONTOS DE APOIO','Nº de pontos de apoio abertos'],['abrigos','ABRIGOS','Nº de abrigos abertos']];
+// JSON da IA (registro novo) → boletim de WhatsApp + bloco #DADOS, no formato do prompt padrão
+function textoNovoIA(d,falta){
+  const mob=d.tipo!=='Informe',mun=munOficial(nv(d.municipio))||cap(nv(d.municipio)),C=x=>nv(x)||'[confirmar]',X=x=>nv(x)||'Não informado';
+  const rd=REDECS[nv(d.redec)]?nv(d.redec):String(REDEC_DE(mun)||S.cfg.redec||''),rn=REDECS[rd]?REDECS[rd][0].toUpperCase():'[confirmar]';
+  const data=/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(nv(d.data))?nv(d.data):dataBR(hoje());
+  const lt=(d.linha_do_tempo||[]).filter(f=>nv(f.fato)).map(f=>({hora:hIA(f.hora)||agora(),texto:ponto(cap(nv(f.fato)))}));
+  lt.sort((a,b)=>a.hora<b.hora?-1:a.hora>b.hora?1:0);
+  const ocs=(d.ocorrencias||[]).filter(o=>nv(o.descricao)).map(ocLinha);
+  const munL=mun?mun+(nv(d.locais_afetados)?' – '+nv(d.locais_afetados):''):'';
+  const hAt=lt.length?lt[lt.length-1].hora:agora(),coord=temCoord(d.coordenadas)?fmtCoord([d.coordenadas.lat,d.coordenadas.lon]):'';
+  const num=k=>d[k]===null||d[k]===undefined?'':String(d[k]);
+  const L=[];
+  if(mob){
+    if(!lt.length)falta.push('hora de saída da base');
+    L.push('⚠️ MOBILIZAÇÃO OPERACIONAL','REDEC '+(rd||'[confirmar]')+' – '+rn,'','📅 Data: '+data,'⏰ Horário da atualização: '+hTxt(hAt),'📍 Município: '+C(munL),'🚨 VTR: '+C(d.vtr),'👥 Equipe: '+C(d.equipe));
+    if(coord)L.push('📍 Coordenadas: '+coord);
+    L.push('','📌 Situação:','');const [s0,...resto]=lt;
+    L.push(s0?'▪️ '+hTxt(s0.hora)+': '+s0.texto:'▪️ [confirmar]: Saída da equipe da base da REDEC '+(rd||'[confirmar]')+', em deslocamento para '+C(mun)+'.');
+    L.push('','🔄 ATUALIZAÇÃO:','');resto.forEach(f=>L.push('▪️ '+hTxt(f.hora)+': '+f.texto));
+    L.push('','⛈️ COBRADE: '+C(d.cobrade),'','📄 SITUAÇÃO INFORMADA PELO MUNICÍPIO','','📍 Município afetado: '+C(munL),'','🏘️ Ocorrências:');
+    ocs.forEach((o,i)=>L.push((i+1)+'. '+o));
+    L.push('','▪️ Todas as ocorrências já atendidas? '+C(d.ocorrencias_atendidas));
+    MAPA_NUM.filter(m=>m[2]).forEach(([k,,rot])=>L.push('▪️ '+rot+': '+num(k)));
+    L.push('▪️ Declarou ou tem intenção de declarar SE: '+C(d.se),'▪️ Solicitou ou tem intenção de solicitar ajuda humanitária: '+C(d.ajuda_humanitaria),'','📎 Fonte: '+C(d.fonte),'',
+      '📍 SITUAÇÃO ATUAL DA REDEC '+(rd||'[confirmar]')+':','','▪️ '+C(d.situacao_atual))}
+  else{
+    const dh=MAPA_NUM.filter(([k])=>num(k)!=='').map(([k,,rot])=>(rot||k).replace(/^Nº de /,'')+': '+num(k));
+    L.push('REDEC '+(rd||'[confirmar]')+' - '+rn,'PARA REGISTRO E CONHECIMENTO','','📅 Data: '+data,'🌊 Evento: '+C(d.evento),'📍 Município: '+C(mun),'📌 Localidade afetada: '+C(d.locais_afetados),'',
+      '🌊 CENÁRIO',C(d.cenario),'','⚠️ OCORRÊNCIAS E DANOS',...ocs.map(o=>'▪️ '+o),'👨‍👩‍👧 '+(dh.length?dh.join('; ')+'.':'[confirmar danos humanos]'),'','📍 STATUS',
+      ...lt.map(f=>'▪️ '+hTxt(f.hora)+': '+f.texto),...(nv(d.situacao_atual)?[nv(d.situacao_atual)]:[]),'','Esta REDEC '+(rd||'[confirmar]')+' segue em contato com a Defesa Civil Municipal.','','Fonte: '+(nv(d.fonte)||(mun?'DCM de '+mun:'[confirmar]')))}
+  const sg=nv(d.sisgeo_evento)||nv(d.sisgeo_ocorrencia);
+  L.push('','#DADOS','TIPO: '+(mob?'Mobilização':'Informe'),'REDEC: '+X(rd),'DATA: '+data,'HORA: '+hAt,'VTR: '+X(d.vtr),'EQUIPE: '+X(d.equipe),'MUNICÍPIO: '+X(mun),
+    'LOCAIS AFETADOS: '+X(d.locais_afetados),'EVENTO: '+X(d.evento),'COBRADE: '+X(d.cobrade),...MAPA_NUM.map(([k,rot])=>rot+': '+(num(k)||'Não informado')),
+    'OCORRÊNCIAS: '+(ocs.length?ocs.join('; '):'Não informado'),'COORDENADAS: '+(coord||'Não informado'),'OCORRÊNCIAS ATENDIDAS: '+X(d.ocorrencias_atendidas),
+    'SE: '+X(d.se),'AJUDA HUMANITÁRIA: '+X(d.ajuda_humanitaria),'SISGEO VINCULADO: '+(sg?'Sim':'Não informado'),'EVENTO SISGEO: '+X(d.sisgeo_evento),'OCORRÊNCIA SISGEO: '+X(d.sisgeo_ocorrencia),
+    'DANOS MATERIAIS: '+X(d.danos_materiais),...(mob?[]:['CENÁRIO: '+X(d.cenario)]),'SITUAÇÃO ATUAL: '+X(d.situacao_atual),'STATUS: '+(mob?(d.encerrada?'Encerrada':'Ativa'):'Ativa'),'FONTE: '+X(d.fonte));
+  return L.join('\n')}
+// JSON da IA (atualização de saída) → bloco #ATUALIZAÇÃO que o botão ➕ Atualizar já entende
+const MAPA_ATU=[['cobrade','COBRADE'],['evento','EVENTO'],['locais_afetados','LOCAIS AFETADOS'],['ocorrencias_atendidas','OCORRÊNCIAS ATENDIDAS'],['se','SE'],['ajuda_humanitaria','AJUDA HUMANITÁRIA'],
+  ['sisgeo_evento','EVENTO SISGEO'],['sisgeo_ocorrencia','OCORRÊNCIA SISGEO'],['danos_materiais','DANOS MATERIAIS'],['fonte','FONTE'],['vtr','VTR'],['equipe','EQUIPE'],...MAPA_NUM.map(([k,r])=>[k,r])];
+function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||{};
+  (d.fatos||[]).filter(f=>nv(f.fato)).forEach(f=>L.push('FATO: '+hTxt(hIA(f.hora)||hora)+' – '+cap(nv(f.fato).replace(/[.\s]+$/,''))));
+  MAPA_ATU.forEach(([k,r])=>{const v=nv(m[k]);if(v!=='')L.push(r+': '+v)});
+  const nov=(d.novas_ocorrencias||[]).filter(o=>nv(o.descricao)).map(ocLinha);if(nov.length)L.push('NOVAS OCORRÊNCIAS: '+nov.join('; '));
+  if(temCoord(d.coordenadas))L.push('COORDENADAS: '+fmtCoord([d.coordenadas.lat,d.coordenadas.lon]));
+  if(nv(d.situacao_atual))L.push('SITUAÇÃO ATUAL: '+nv(d.situacao_atual));
+  if(d.encerrada)L.push('STATUS: Encerrada');
+  return L.join('\n')}
+const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(Boolean).slice(0,6),iaq:iaq||''});
+// abre a conferência a partir da resposta da IA
+// trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
+function travaSE(d,texto,meta){const t=norm(texto),disse=/nivel\s*(i{1,2}|1|2|um|dois)\b|\bse\s*(i{1,2}|1|2)\b/.test(t);
+  for(const o of [d,d&&d.mudou])if(o&&/n[ií]vel/i.test(nv(o.se))&&!disse){o.se='Sim';meta.faltando.unshift('nível da SE (a IA sugeriu um nível que o texto não diz)')}}
+function conferirIA(item,j){const meta=metaIA(j,item.id);travaSE(j.dados,item.texto,meta);
+  if(item.modo==='atualizacao'){if(!S.rs.find(x=>x.id===item.alvo)){toast('A saída desta atualização não está mais neste aparelho');return}
+    aplicarAtualizacao(item.alvo,item.hora||agora(),blocoAtuIA(j.dados,item.hora||agora()),false,item.coord||'',meta);return}
+  const falta=[];const t=textoNovoIA(j.dados,falta);meta.faltando.push(...falta.filter(f=>!meta.faltando.some(x=>norm(x).includes(norm(f)))));
+  const R=camposIA(ler(t),j.dados);R._base=clone(R);ED=Object.assign(R,{_ia:meta,_iaq:item.id});ED4=null;render()}
+// o JSON da IA manda nos campos: o que ela deixou em branco fica em branco (o leitor de texto não adivinha)
+const NUM_IA={desabrigados:'desabrig',desalojados:'desaloj',afetados:'afet',obitos:'obitos',feridos:'feridos',desaparecidos:'desaparec',pontos_apoio:'apoio',abrigos:'abrigos'};
+function camposIA(R,d){for(const k in NUM_IA)R[NUM_IA[k]]=d[k]===null||d[k]===undefined?'':String(d[k]);
+  R.atend=simNao(nv(d.ocorrencias_atendidas));R.se=seNorm(nv(d.se));R.ajuda=simNao(nv(d.ajuda_humanitaria));
+  R.fonte=nv(d.fonte);R.danosMat=nv(d.danos_materiais);R.evento=nv(d.evento);R.cobrade=nv(d.cobrade);
+  if(R.tipo==='Mobilização'){R.vtr=nv(d.vtr);R.equipe=nv(d.equipe)}
+  R.coord=temCoord(d.coordenadas)?fmtCoord([d.coordenadas.lat,d.coordenadas.lon]):'';
+  R.sge=nv(d.sisgeo_evento);R.sgo=nv(d.sisgeo_ocorrencia);R.sgv=R.sge||R.sgo?'Sim':'';
+  if(nv(d.situacao_atual))R.atual=nv(d.situacao_atual).replace(/[.\s]+$/,'');
+  return R}
+function guardarNaFila(item,e){item.estado='espera';item.erro=e.message||'';const i=S.iaq.findIndex(q=>q.id===item.id);if(i<0)S.iaq.push(item);salvar()}
+async function estruturar(item,btn){
+  if(IA_OCUP){toast('A IA já está trabalhando em um texto. Aguarde.');return}
+  IA_OCUP=true;const rot=btn?btn.innerHTML:'';if(btn){btn.disabled=true;btn.innerHTML='<span class="giro"></span> Estruturando…'}
+  try{const r=item.alvo?S.rs.find(x=>x.id===item.alvo):null;
+    const j=await chamarIA(item.modo,item.texto,ctxIA(r,item.modo==='atualizacao'?item.hora:''),toast);
+    item.estado='pronto';item.res=j;item.erro='';
+    if(item.modo==='novo'){S.rascIA='';}
+    if(!S.iaq.some(q=>q.id===item.id))S.iaq.push(item);salvar();IA_OCUP=false;conferirIA(item,j)}
+  catch(e){IA_OCUP=false;if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=rot}
+    if(['rede','limite','ia'].includes(e.codigo)){guardarNaFila(item,e);if(item.modo==='novo'){S.rascIA='';salvar()}ED4=null;render();
+      folha(`<h2>${e.codigo==='rede'?'📵 Sem sinal agora':'⏳ A IA não respondeu agora'}</h2><p>${esc(ponto(e.message||''))}</p><p>O texto ficou guardado neste aparelho, no cartão <b>📝 Textos aguardando a IA</b>. Assim que der, o app estrutura sozinho e avisa para você conferir.</p><p class="dica">Se precisar enviar já, use <b>Enviar como texto livre</b> no cartão: vai para a conferência sem a IA.</p><div class="acoes"><button class="b pri" data-a="fechar">Entendi</button></div>`)}
+    else toast(e.message||'Não foi possível usar a IA')}}
+// tenta de novo os textos guardados (quando volta o sinal e a cada minuto)
+async function processarFila(){if(IA_OCUP||!navigator.onLine||!S.cfg.url||!S.cfg.token)return;
+  const L=S.iaq.filter(q=>q.estado==='espera');if(!L.length)return;IA_OCUP=true;let prontos=0;
+  for(const q of L){try{const r=q.alvo?S.rs.find(x=>x.id===q.alvo):null;q.res=await chamarIA(q.modo,q.texto,ctxIA(r,q.modo==='atualizacao'?q.hora:''));q.estado='pronto';q.erro='';prontos++}
+    catch(e){q.erro=e.message||'';if(!['rede','limite','ia'].includes(e.codigo))q.estado='erro';if(e.codigo==='limite'||e.codigo==='rede')break}}
+  IA_OCUP=false;salvar();if(!ED&&!ED2&&!ED3&&!ED4&&!ED5)render();if(prontos)toast('✨ '+prontos+' texto(s) estruturado(s): confira e envie')}
+addEventListener('online',()=>setTimeout(processarFila,1500));setInterval(processarFila,60000);
+const modoTxt=q=>q.modo==='atualizacao'?'Atualização de '+(S.rs.find(r=>r.id===q.alvo)?.mun||'saída'):'Novo registro';
+function cardIAQ(){if(!S.iaq.length)return'';
+  return`<section class="card iaq"><h2>📝 Textos aguardando a IA ou a conferência (${S.iaq.length})</h2>${S.iaq.map(q=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(modoTxt(q))}</b> · ${esc(new Date(q.em).toTimeString().slice(0,5))} · <span class="st ${q.estado==='pronto'?'ok':q.estado==='erro'?'err':'fila'}">${q.estado==='pronto'?'✓ estruturado':q.estado==='erro'?'⚠️ recusado':'⏳ aguardando'}</span></p>
+    <p class="dica" style="margin:2px 0 6px">${esc(q.texto.length>140?q.texto.slice(0,140)+'…':q.texto)}${q.erro&&q.estado!=='pronto'?'<br><i>'+esc(q.erro)+'</i>':''}</p>
+    <div class="acoes">${q.estado==='pronto'?`<button class="b ia" data-a="iaq-conf" data-id="${q.id}">✨ Conferir</button>`:`<button class="b ia" data-a="iaq-ir" data-id="${q.id}">✨ Estruturar agora</button>`}<button class="b" data-a="iaq-livre" data-id="${q.id}">Enviar como texto livre</button><button class="b perigo" data-a="iaq-apagar" data-id="${q.id}">🗑️</button></div></div>`).join('')}</section>`}
+function cardIA(){return`<section class="card"><h1>✨ Novo registro</h1>
+  <p class="dica">Escreva, dite ou cole o que aconteceu, do seu jeito. Ex.: <i>13h20 saímos da base na VTR ABT-12 com CAP BM Silva e SGT BM Souza para Barra Mansa, Vila Nova. 14h05 chegamos: deslizamento na Rua A, 3 casas interditadas, 12 desalojados.</i> A IA preenche os campos e você confere antes de enviar.</p>
+  <textarea id="ia-texto" class="colar" style="min-height:24vh" placeholder="O que aconteceu…" aria-label="O que aconteceu">${esc(S.rascIA||'')}</textarea>
+  <div class="acoes"><button class="b" data-a="ia-clip">📋 Colar</button><button class="b ia grande" data-a="ia-novo">✨ Estruturar</button></div>
+  <p class="iainfo">${S.priv.on?'🔒 Proteção de nomes ligada. ':''}Para uma saída que já está em andamento, use <b>➕ Atualizar</b> no cartão verde.</p></section>`}
+function telaPriv(){folha(`<h2>🔒 Privacidade da IA</h2><form class="form" id="f-priv">
+  <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="on" ${S.priv.on?'checked':''} style="width:22px;height:22px"> Trocar nomes por marcadores antes de mandar para a IA</label>
+  <label>Nomes a proteger (um por linha)<textarea name="nomes" rows="6" style="border:1px solid var(--borda);background:var(--sup2);border-radius:9px;padding:8px" placeholder="CAP BM Silva&#10;SGT BM Souza">${esc(S.priv.nomes)}</textarea></label>
+  <p class="dica" style="margin:0">Os nomes da lista viram [P1], [P2]… no texto que vai para a IA e voltam ao normal na conferência. Ficam só neste aparelho.</p>
+  <div class="acoes"><button class="b pri" type="submit">Salvar</button><button class="b" type="button" data-a="fechar">Fechar</button></div></form>`)}
+document.addEventListener('submit',e=>{if(e.target.id!=='f-priv')return;const f=new FormData(e.target);S.priv={on:!!f.get('on'),nomes:String(f.get('nomes')||'')};salvar();fecha();render();toast(S.priv.on?'Proteção de nomes ligada':'Proteção de nomes desligada')});
+let _rasc;document.addEventListener('input',e=>{if(e.target.id!=='ia-texto')return;S.rascIA=e.target.value;clearTimeout(_rasc);_rasc=setTimeout(salvar,600)});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+  if(a==='ia-novo'){const t=($('ia-texto')||{}).value?.trim()||'';if(t.length<10){toast('Escreva o que aconteceu');return}
+    estruturar({id:uid(),modo:'novo',texto:t,em:Date.now(),estado:'espera'},b)}
+  else if(a==='ia-atu'){const t=$('colar').value.trim(),co=($('atu-coord')||{}).value?.trim()||'';if(t.length<3){toast('Escreva o que aconteceu');return}
+    if(co&&!lerCoord(co)){toast('Coordenadas não reconhecidas: use graus decimais (ex.: -22.54321, -44.12345)');return}
+    estruturar({id:uid(),modo:'atualizacao',alvo:ED4.id,hora:$('atu-hora').value||agora(),coord:co,texto:t,em:Date.now(),estado:'espera'},b)}
+  else if(a==='ia-clip'){try{const t=await navigator.clipboard.readText();if(t){const el=$('ia-texto');el.value=(el.value?el.value+'\n':'')+t;S.rascIA=el.value;salvar();toast('Colado')}else toast('Área de transferência vazia')}catch(_){$('ia-texto').focus();toast('Toque e segure na caixa e escolha Colar')}}
+  else if(a==='iaq-conf'){const q=S.iaq.find(x=>x.id===id);if(q&&q.res)conferirIA(q,q.res)}
+  else if(a==='iaq-ir'){const q=S.iaq.find(x=>x.id===id);if(q)estruturar(q,b)}
+  else if(a==='iaq-livre'){const q=S.iaq.find(x=>x.id===id);if(!q)return;
+    if(q.modo==='atualizacao'){if(!S.rs.find(x=>x.id===q.alvo)){toast('A saída desta atualização não está mais neste aparelho');return}S.iaq=S.iaq.filter(x=>x.id!==id);salvar();aplicarAtualizacao(q.alvo,q.hora||agora(),q.texto,false,q.coord||'')}
+    else{ED=Object.assign(ler(q.texto),{_iaq:q.id});render();toast('Sem IA: confira todos os campos')}}
+  else if(a==='iaq-apagar'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Apagar?';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🗑️'}},3000);return}
+    S.iaq=S.iaq.filter(x=>x.id!==id);salvar();render()}
+  else if(a==='priv'){telaPriv()}
+});
+
+/* ---------- folhas ---------- */
+function folha(html){$('folha-c').innerHTML=html;$('folha').classList.add('on')}
+function fecha(){$('folha').classList.remove('on')}
+const linkPainel=()=>new URL('painel/',location.href).href+(S.cfg.url&&S.cfg.token?'#fonte='+encodeURIComponent(S.cfg.url)+'&cod='+encodeURIComponent(S.cfg.token):'');
+// quem usa cada prompt e o que ele cobre
+const QUEM_PROMPT={REDEC:['REDECs','boletim de mobilização operacional ou informe de município (registro e conhecimento)'],
+  CESTAD:['Resposta (CESTAD e FE-SEDEC)','deslocamentos de equipe e ajuda humanitária'],
+  SISGEO:['SISGEO (CESTAD, FE-SEDEC, NI²AD e REDECs)','ocorrências do SISGEO, com vínculo opcional a uma saída ou informe da REDEC. As linhas da aba do SISGEO também podem ser coladas direto'],
+  CEMADEN:['CEMADEN-RJ','nível dos rios, chuva, rajadas de vento, temperatura máxima e umidade mínima'],
+  RIOS:['Rios (CEMADEN-RJ e FE-SEDEC)','nível por estação com todas as cotas, lido no INEA, no SGB/SACE ou na ANA'],
+  CGREE:['CGREE','energia elétrica por distribuidora: UCs sem energia, % e previsão. A planilha da CGREE também pode ser colada direto, sem IA']};
+const botaoPrompt=k=>{const [quem,ass]=QUEM_PROMPT[k];return`<button class="b bp" data-a="${k==='REDEC'?'prompt':'prompt-org'}" data-p="${k}">🤖<span><b>Prompt ${esc(quem)}</b><small>${esc(ass)}</small></span></button>`};
+function menu(){folha(`<h2>Menu</h2><div class="menu">
+  ${(ehOrgao()?(S.cfg.perfil==='CEMADEN'?['CEMADEN','RIOS']:S.cfg.perfil==='CESTAD'?['SISGEO','CESTAD']:[S.cfg.perfil]):ehAdm()?['REDEC','SISGEO','CESTAD','CEMADEN','RIOS','CGREE']:['REDEC','SISGEO']).map(botaoPrompt).join('')}
+  ${podeRegistros()?'<button class="b" data-a="registros">🗂️ Registros da planilha (abrir e corrigir)</button>':''}
+  <button class="b" data-a="imprensa">🔗 Enviar link de imprensa ou rede social</button>
+  <a class="b" href="${linkPainel()}" target="_blank" rel="noopener">📊 Abrir o painel</a>
+  <button class="b" data-a="sync">⟳ Enviar o que está na fila</button>
+  <button class="b" data-a="config">⚙️ Planilha e código de acesso</button>
+  <button class="b" data-a="priv">🔒 Privacidade da IA (proteger nomes)</button>
+  <button class="b" data-a="fechar">Fechar</button></div>
+  <p class="dica"><b>Piloto com IA integrada:</b> o boletim de REDEC não precisa mais de prompt. Escreva o fato na tela inicial e toque em ✨ Estruturar. Os prompts abaixo continuam valendo para os órgãos.</p>
+  <p class="dica">Cada prompt indica quem usa e o que ele cobre. Como usar: copie o prompt, cole na IA do seu celular (ChatGPT, Gemini, Claude…), dite ou cole os fatos lá, e traga a resposta pronta para cá. Colar de novo a mesma missão ou a mesma leitura atualiza o registro, não duplica.</p>`)}
+function config(){const c=S.cfg;folha(`<h2>Planilha e código de acesso</h2><form class="form" id="f-cfg">
+  <label>Endereço do Apps Script<input name="url" type="url" value="${esc(c.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+  <label>Código de acesso<input name="token" type="password" value="${esc(c.token)}" autocomplete="off"></label>
+  ${c.perfil?`<p class="dica" style="margin:0">Código reconhecido: <span class="perfil">${esc(nomeOrgao())}</span></p><input type="hidden" name="redec" value="${esc(c.redec)}">`:`<p class="dica" style="margin:0">A planilha ainda não reconheceu este código. CEMADEN-RJ, CGREE, CESTAD, FE-SEDEC e NI²AD não se escolhem aqui: o perfil vem do próprio código, depois que o Apps Script atualizado estiver publicado. Toque em Salvar para tentar de novo.</p><label>Minha REDEC (só para código de REDEC)<select name="redec"><option value="">Todas (código ADMIN)</option>${Object.keys(REDECS).map(r=>`<option value="${r}" ${c.redec==r?'selected':''}>${r} – ${REDECS[r][0]}</option>`).join('')}</select></label>`}
+  <label>Seu nome (quem envia)<input name="operador" value="${esc(c.operador)}" placeholder="CAP BM Leonardo Gonçalves"></label>
+  <div class="acoes"><button class="b pri" type="submit">Salvar</button><button class="b" type="button" data-a="fechar">Fechar</button></div>
+  <p class="dica">${pendentes()?pendentes()+' registro(s) aguardando envio.':'Nada pendente.'} ${guardaOk?'':'Atenção: este navegador não está guardando os dados.'}</p></form>`)}
+function ver(id){const r=S.rs.find(x=>x.id===id);if(!r)return;const [c,t]=estado(r);
+  folha(`<h2>${icone(r)} ${esc(r.mun)} · REDEC ${esc(r.redec)}</h2>
+  <p class="dica">${esc(r.tipo)} · ${esc(dataBR(r.data))} ${esc(r.hora)} · versão ${r.v||1} · <span class="st ${c}">${t}</span>${r.erro&&c==='err'?'<br>Motivo: '+esc(r.erro):''}</p>
+  <pre>${esc(r.texto)}</pre>
+  <div class="acoes"><button class="b pri" data-a="copiar-txt" data-id="${esc(r.id)}">📋 Copiar para o WhatsApp</button><a class="b wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(r.texto)}">WhatsApp</a>
+  <button class="b" data-a="corrigir" data-id="${esc(r.id)}">✎ Corrigir campos</button><button class="b perigo" data-a="excluir" data-id="${esc(r.id)}">🗑️ Excluir</button><button class="b" data-a="fechar">Fechar</button></div>`)}
+async function copiar(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'Copiado')}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();toast(ok?(msg||'Copiado'):'Selecione o texto e copie manualmente')}}
+
+const LISTA_REDECS=Object.entries(REDECS).map(([r,[n,ms]])=>'REDEC '+r+' – '+n+': '+ms.join(', ')).join('\n');
+const P_IA=`Você vai me ajudar a redigir boletins da Defesa Civil do Estado do Rio de Janeiro (SEDEC-RJ) para WhatsApp. Eu vou ditar ou colar fatos aos poucos. A cada mensagem minha, devolva o boletim INTEIRO atualizado (ele é cumulativo) dentro de um bloco de código e, fora do bloco, em até 3 linhas, o que falta confirmar.
+
+A partir da segunda mensagem, devolva também, num SEGUNDO bloco de código separado, só o que mudou com a minha última mensagem. É esse bloco curto que eu colo no aplicativo, no botão "➕ Atualizar" da saída:
+
+#ATUALIZAÇÃO
+HORA: hh:mm
+FATO: [o fato novo em uma frase, para a linha do tempo]
+[só os campos que mudaram, com os mesmos nomes do #DADOS, ex.: DESALOJADOS: 35 ou SE: Sim – Nível I]
+NOVAS OCORRÊNCIAS: [só as ocorrências novas, separadas por ponto e vírgula; coordenadas da ocorrência no fim, entre parênteses]
+COORDENADAS: [só se a posição da equipe ou da situação mudou]
+STATUS: Encerrada [só quando a equipe retornar à base]
+
+Não repita no #ATUALIZAÇÃO o que não mudou. Se houver mais de um fato novo, uma linha FATO para cada, com a hora no início (ex.: FATO: 14h10 – Vistoria concluída).
+
+Regras:
+- Não invente fatos. O que eu não informei fica [confirmar].
+- Corrija erros de ditado: nomes de municípios e bairros, postos e graduações (TC BM, CAP BM, SUBTEN BM…), siglas.
+- Horários como 10h ou 13h20. Datas dd/mm/aaaa.
+- Coordenadas: se eu mandar foto com carimbo de GPS, print de mapa, link do Google Maps ou coordenadas em graus, minutos e segundos, leia e converta para graus decimais com 5 casas (no RJ a latitude e a longitude são negativas). Só use coordenadas que estejam na foto, no link ou no texto: nunca estime pelo nome do lugar.
+- Tom institucional, terceira pessoa, frases curtas. Sem negrito e sem markdown dentro do bloco.
+- COBRADE sempre com código e nome (ex.: 1.3.2.1.4 – Chuvas Intensas). Situação de Emergência escrita como "SE Nível I" ou "SE Nível II".
+
+Há dois tipos de boletim. Use o que eu pedir (se eu não disser, deduza).
+
+1) MOBILIZAÇÃO OPERACIONAL — deslocamento de uma equipe da REDEC:
+
+⚠️ MOBILIZAÇÃO OPERACIONAL
+REDEC [nº] – [NOME DA REDEC EM MAIÚSCULAS]
+
+📅 Data: dd/mm/aaaa
+⏰ Horário da atualização: [hora do último fato]
+📍 Município: [município – bairro]
+🚨 VTR: [viatura]
+👥 Equipe: [posto e nome, separados por vírgula]
+
+📌 Situação:
+
+▪️ [hora]: Saída da equipe da base da REDEC [nº], em deslocamento para [destino].
+
+🔄 ATUALIZAÇÃO:
+
+▪️ [hora]: [fato]
+(uma linha por fato, em ordem de horário; a seção "Situação" guarda só a saída)
+
+⛈️ COBRADE: [código – nome]
+
+📄 SITUAÇÃO INFORMADA PELO MUNICÍPIO
+
+📍 Município afetado: [município – rua, bairro]
+
+🏘️ Ocorrências:
+1. [ocorrência]
+
+▪️ Todas as ocorrências já atendidas? [Sim/Não]
+▪️ Nº de desabrigados:
+▪️ Nº de desalojados:
+▪️ Nº de afetados:
+▪️ Nº de óbitos:
+▪️ Nº de pontos de apoio abertos:
+▪️ Nº de abrigos abertos:
+▪️ Declarou ou tem intenção de declarar SE: [Não / Sim – SE Nível I / Sim – SE Nível II / Em avaliação]
+▪️ Solicitou ou tem intenção de solicitar ajuda humanitária: [Sim / Não / Em avaliação]
+
+📎 Fonte: [cargo e nome]
+
+📍 SITUAÇÃO ATUAL DA REDEC [nº]:
+
+▪️ [uma frase sobre onde a equipe está e o que faz]
+
+2) INFORME DE MUNICÍPIO — texto recebido de uma Defesa Civil municipal, para registro:
+
+REDEC [nº] - [NOME DA REDEC EM MAIÚSCULAS]
+PARA REGISTRO E CONHECIMENTO
+
+📅 Data: dd/mm/aaaa
+🌊 Evento: [evento]
+📍 Município: [município]
+📌 Localidade afetada: [bairros, distritos]
+
+🌊 CENÁRIO
+[1 ou 2 frases sobre o evento e a situação da área]
+
+⚠️ OCORRÊNCIAS E DANOS
+[uma ocorrência por linha, começando com um emoji adequado: 🏠 casas, 🛣️ vias, ⛰️ deslizamentos, 🌳 árvores, ⚡ energia]
+👨‍👩‍👧 [danos humanos, ex.: Não há desalojados nem desabrigados]
+
+📍 STATUS
+[ações em andamento, SE e ajuda humanitária]
+
+Esta REDEC [nº] segue em contato com a Defesa Civil Municipal.
+
+Fonte: DCM de [município]
+
+SEMPRE termine o bloco de código, depois do boletim e de uma linha em branco, com o bloco abaixo. Uma informação por linha, números só com algarismos, "Não informado" quando não souber. Esse bloco é lido pelo aplicativo da SEDEC; eu apago antes de mandar no WhatsApp.
+
+#DADOS
+TIPO: Mobilização ou Informe
+REDEC: [só o número]
+DATA: dd/mm/aaaa
+HORA: hh:mm
+VTR:
+EQUIPE:
+MUNICÍPIO: [nome oficial, um só]
+LOCAIS AFETADOS:
+EVENTO:
+COBRADE:
+DESABRIGADOS:
+DESALOJADOS:
+AFETADOS:
+ÓBITOS:
+FERIDOS:
+DESAPARECIDOS:
+PONTOS DE APOIO:
+ABRIGOS:
+OCORRÊNCIAS: [separadas por ponto e vírgula; se a ocorrência tiver coordenadas, no fim dela entre parênteses: (-22.54321, -44.12345)]
+COORDENADAS: [do local da equipe ou da situação, em graus decimais: -22.54321, -44.12345; "Não informado" se não houver]
+OCORRÊNCIAS ATENDIDAS: Sim ou Não
+SE: Não / Sim – Nível I / Sim – Nível II / Em avaliação
+AJUDA HUMANITÁRIA: Sim / Não / Em avaliação
+SISGEO VINCULADO: Sim ou Não
+EVENTO SISGEO: [nº do evento, se houver]
+OCORRÊNCIA SISGEO: [nº da ocorrência, ex.: C20260012345; se mais de uma, separe por ponto e vírgula]
+SITUAÇÃO ATUAL:
+STATUS: Ativa ou Encerrada
+FONTE:
+
+Municípios de cada REDEC (use para numerar a REDEC e escrever os nomes certos):
+${LISTA_REDECS}
+
+Se entendeu, responda só "Pronto. Pode mandar os fatos." e aguarde.`;
+
+
+/* ---------- órgãos: CEMADEN-RJ, CGREE, CESTAD e FE-SEDEC ---------- */
+const NOME_ORG={CEMADEN:'CEMADEN-RJ',CGREE:'CGREE',CESTAD:'CESTAD',FESEDEC:'FE-SEDEC',ADMIN:'NI²AD',PAINEL:'Painel (só leitura)'};
+const TIPOS_PERFIL={CEMADEN:['rio','chuva','vento','tempo','imprensa'],CGREE:['energia','imprensa'],CESTAD:['sisgeo','resposta','imprensa'],REDEC:['imprensa','sisgeo'],PAINEL:[]};
+const TODOS_T=['rio','chuva','vento','tempo','energia','sisgeo','resposta','imprensa'];
+const ROT_T={rio:'Rio',chuva:'Chuva',vento:'Rajada de vento',tempo:'Temperatura e umidade',energia:'Energia',sisgeo:'Ocorrência SISGEO',resposta:'Resposta',imprensa:'Imprensa'};
+const ICONE_T={rio:'🌊',chuva:'🌧️',vento:'💨',tempo:'🌡️',energia:'⚡',sisgeo:'📋',resposta:'🚚',imprensa:'📰'};
+const TIPOS_SISGEO=['Alagamento','Inundação','Enxurrada','Deslizamento','Queda de árvore','Desabamento ou destelhamento','Vias interditadas','Imóveis danificados ou interditados','Outros'];
+const CAT_RESP=['Ajuda humanitária','Deslocamento de equipe','Recurso financeiro','Material ou equipamento','Outro'];
+const ST_RESP=['Solicitado','Autorizado','Em deslocamento','Entregue'];
+const ehOrgao=()=>['CEMADEN','CGREE','CESTAD'].includes(S.cfg.perfil);
+const ehAdm=()=>S.cfg.perfil==='FESEDEC'||S.cfg.perfil==='ADMIN';
+const perfilNome=()=>{const p=S.cfg.perfil;if(!S.cfg.url||!S.cfg.token)return'';if(p==='REDEC'||(!p&&S.cfg.redec))return'REDEC '+S.cfg.redec+(REDECS[S.cfg.redec]?' – '+REDECS[S.cfg.redec][0]:'');
+  return p==='FESEDEC'?'FE-SEDEC (administrador)':p==='ADMIN'?'NI²AD (administrador)':p==='PAINEL'?'Painel (só leitura)':NOME_ORG[p]||'verificando…'};
+const nomeOrgao=()=>S.cfg.perfil==='REDEC'?'REDEC '+S.cfg.redec:NOME_ORG[S.cfg.perfil]||S.cfg.orgao||'';
+const tiposMeus=()=>ehAdm()?TODOS_T:TIPOS_PERFIL[S.cfg.perfil]||(S.cfg.perfil?[]:['imprensa']);
+async function detectarPerfil(){
+  if(!S.cfg.url||!S.cfg.token)return;
+  try{const r=await fetch(S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+'t='+encodeURIComponent(S.cfg.token)+'&so=perfil&_='+Date.now(),{cache:'no-store'});const j=await r.json();
+    if(!j.ok){toast('Código de acesso não reconhecido pela planilha');return}
+    S.cfg.perfil=j.perfil||'';S.cfg.orgao=j.orgao||'';if(j.perfil==='REDEC')S.cfg.redec=String(j.redec);else if(j.perfil)S.cfg.redec='';salvar();if(!ED&&!ED2)render();else topo()}
+  catch(_){}
+}
+const NOMES=Object.values(REDECS).flatMap(r=>r[1]);
+const munOf=v=>{const n=norm(v).trim();return NOMES.find(m=>norm(m)===n)||NOMES.slice().sort((a,b)=>b.length-a.length).find(m=>new RegExp('(^|[^a-z])'+norm(m)+'([^a-z]|$)').test(n))||(/^parati$/.test(n)?'Paraty':'')};
+const isoLocal=d=>{const z=-d.getTimezoneOffset(),s=z>=0?'+':'-',a=Math.abs(z);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00'+s+pad(a/60|0)+':'+pad(a%60)};
+const inputLocal=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+const dmhm=v=>{const d=new Date(v);return isNaN(d)?'':pad(d.getDate())+'/'+pad(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const numC=v=>{const n=norm(v);if(/^(nao|sem|nenhum|zero)\b/.test(n))return 0;const m=String(v).replace(/\./g,'').replace(',','.').match(/-?\d+(\.\d+)?/);return m?+m[0]:''};
+const numDec=v=>{const n=norm(v);if(/^(nao|sem|nenhum|zero)\b/.test(n))return 0;const m=String(v).replace(',','.').match(/-?\d+(\.\d+)?/);return m?+m[0]:''};
+const CH_COLAR=[[/^munic/,'mun'],[/^data$/,'data'],[/^(hora|horario)/,'hora'],[/^rio$|^nome do rio/,'rio'],[/^nivel/,'nivel'],
+  [/^cota de atencao/,'cota_atencao'],[/^cota de alerta max/,'cota_alertamax'],[/^cota de alerta/,'cota_alerta'],[/^cota de inundacao severa|^inundacao severa/,'cota_severa'],[/^cota de (transb|inundacao)/,'cota_transb'],
+  [/^(codigo|cod\.?)\b/,'codigo'],[/^fonte/,'fonte'],[/^estac|^pluviometro/,'estacao'],
+  [/^(rajada|vento)/,'rajada'],[/^temperatura/,'tmax'],[/^umidade/,'umin'],
+  [/^chuva.*(24|acumul)|^acumulad/,'acum24'],[/^chuva/,'chuva'],[/^(%|percent|porcent)/,'pct'],[/^(distribuidora|concessionaria)/,'dist'],[/unidades.*sem energia|^ucs?\b|sem energia/,'ucs'],[/^previs/,'prev'],
+  [/^(n\W{0,2}\s*(do\s+)?evento|id ?evento|evento sisgeo)/,'sgev'],[/^(n\W{0,2}\s*(da\s+)?ocorrencia|numero( da ocorrencia)?|ocorrencia( sisgeo)?$)/,'sgnum'],[/^subtipo/,'sgsub'],[/^tipo/,'sgtipo'],[/^endereco/,'sgend'],[/^(coordenadas|posicao)/,'sgpos'],[/^situacao/,'sgsit'],[/^vitimas/,'sgvit'],
+  [/^resposta|^ajuda humanitaria|^deslocamento|^recurso|^material/,'resp'],
+  [/^(link|imprensa|rede social|reportagem|materia)/,'link'],[/^(observ|obs)/,'obs']];
+function lerDados(txt){
+  const t=String(txt||'').replace(/\r/g,'').replace(/\*\*?([^*\n]+?)\*\*?/g,'$1').replace(/^```.*$/gm,'');
+  const L=t.split('\n'),iD=L.findIndex(l=>/^\W*#?\s*dados\b/i.test(l)),linhas=iD>=0?L.slice(iD+1):L;
+  const grupos=[];let g=null,dataG='';
+  linhas.forEach(l=>{const kv=l.replace(/^[^\p{L}\p{N}]+/u,'').match(/^([^:]{2,60}):\s*(.*)$/);if(!kv)return;
+    const lab=norm(kv[1]).trim(),v=kv[2].trim().replace(/[.;]\s*$/,'');const k=(CH_COLAR.find(([re])=>re.test(lab))||[])[1];if(!k)return;
+    if(k==='mun'){g={mun:munOf(v),munTxt:v,kv:{},resp:[],link:[],cm:{}};grupos.push(g);return}
+    if(k==='data'){dataG=v;if(g)g.kv.data=v;return}
+    if(!g){g={mun:'',munTxt:'',kv:{},resp:[],link:[],cm:{}};grupos.push(g)}
+    if(!v||vazio(v))return;
+    if(/\(cm\)/.test(lab))g.cm[k]=true;
+    if(k==='resp')g.resp.push({cat:/ajuda/.test(lab)?'Ajuda humanitária':/desloc/.test(lab)?'Deslocamento de equipe':/recurso/.test(lab)?'Recurso financeiro':/material/.test(lab)?'Material ou equipamento':'',v});
+    else if(k==='link')g.link.push(v);else g.kv[k]=v});
+  const itens=[];
+  grupos.forEach(g=>{
+    const K=g.kv,d=K.data||dataG;let q=new Date();
+    const dd=String(d||'').match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/),hh=String(K.hora||'').match(/(\d{1,2})\s*[h:]\s*(\d{2})?/);
+    if(dd)q=new Date(dd[3]?(dd[3].length===2?+('20'+dd[3]):+dd[3]):q.getFullYear(),+dd[2]-1,+dd[1],q.getHours(),q.getMinutes());
+    if(hh&&+hh[1]<24)q.setHours(+hh[1],+(hh[2]||0),0,0);
+    const base={municipio:g.mun,munTxt:g.munTxt,hora:isoLocal(q),semHora:!hh};
+    if(K.nivel!==undefined){const m=k=>{const v=numDec(K[k]||'');return v===''?'':(g.cm[k]||/\bcm\b/i.test(K[k]||'')?Math.round(v)/100:v)};
+      itens.push({...base,tipo:'rio',valor:m('nivel'),unidade:'m',texto:K.obs||'',extra:{rio:K.rio||'',estacao:K.estacao||'',codigo:K.codigo||'',fonte:K.fonte||'',
+        cota_atencao:m('cota_atencao'),cota_alerta:m('cota_alerta'),cota_alertamax:m('cota_alertamax'),cota_transb:m('cota_transb'),cota_severa:m('cota_severa')}})}
+    if(K.chuva!==undefined||K.acum24!==undefined)itens.push({...base,tipo:'chuva',valor:numDec(K.chuva||''),unidade:'mm/h',extra:{acum24:numDec(K.acum24||''),estacao:K.estacao||''}});
+    if(K.rajada!==undefined)itens.push({...base,tipo:'vento',valor:numDec(K.rajada),unidade:'km/h',extra:{estacao:K.estacao||''}});
+    if(K.tmax!==undefined||K.umin!==undefined)itens.push({...base,tipo:'tempo',valor:numDec(K.tmax||''),unidade:'°C',extra:{tmax:numDec(K.tmax||''),umin:numDec(K.umin||''),estacao:K.estacao||''}});
+    if(K.ucs!==undefined)itens.push({...base,tipo:'energia',valor:numC(K.ucs),unidade:'UC',texto:[K.obs,K.prev?'Previsão: '+K.prev:''].filter(Boolean).join(' · '),extra:{distribuidora:K.dist||'',pct:numDec(K.pct||'')}});
+    if(K.sgnum!==undefined||K.sgtipo!==undefined){const ps=lerPos(K.sgpos);itens.push({...base,tipo:'sisgeo',valor:'',texto:K.obs||'',extra:{numero:K.sgnum||'',evento:K.sgev||'',classe:classeSg(K.sgtipo||'',K.sgsub||'')||'Outro',subtipo:K.sgsub||'',endereco:K.sgend||'',situacao:K.sgsit||'',vitimas:numC(K.sgvit||'')||0,lat:ps[0],lon:ps[1],missao_id:''}})}
+    g.resp.forEach(x=>{const p=x.v.split(/\s*[;|]\s*/);const cat=x.cat||CAT_RESP.find(c=>norm(p[0]).includes(norm(c).split(' ')[0]))||'Outro';const rest=x.cat?p:p.slice(1);
+      const st=ST_RESP.find(s=>rest.some(q=>norm(q).startsWith(norm(s).split(' ')[0])))||'Solicitado';const resto=rest.filter(q=>!ST_RESP.some(s=>norm(q).startsWith(norm(s).split(' ')[0])));
+      itens.push({...base,tipo:'resposta',texto:resto[0]||x.v,extra:{categoria:cat,status:st,quantidade:resto.slice(1).join(' · ')}})});
+    g.link.forEach(v=>{const p=v.split(/\s*\|\s*/);const url=(p.find(q=>/^https?:\/\/|www\./i.test(q))||'').trim();itens.push({...base,tipo:'imprensa',texto:p.find(q=>q!==url&&q)||'',extra:{url,veiculo:p.filter(q=>q!==url)[1]||''}})});
+  });
+  return itens;
+}
+/* ---------- Excel (.xlsx) sem biblioteca: o arquivo é um zip de XMLs ---------- */
+async function unzipXlsx(buf){const v=new DataView(buf),u8=new Uint8Array(buf),dec=new TextDecoder();let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('arquivo não é .xlsx');
+  const n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);const arqs={};
+  for(let i=0;i<n;i++){const met=v.getUint16(p+10,true),tam=v.getUint32(p+20,true),ln=v.getUint16(p+28,true),lx=v.getUint16(p+30,true),lc=v.getUint16(p+32,true),off=v.getUint32(p+42,true),nome=dec.decode(u8.subarray(p+46,p+46+ln));
+    arqs[nome]={met,tam,off};p+=46+ln+lx+lc}
+  const ler=async nome=>{const a=arqs[nome];if(!a)return null;const ini=a.off+30+v.getUint16(a.off+26,true)+v.getUint16(a.off+28,true),dados=u8.subarray(ini,ini+a.tam);
+    if(a.met===0)return dec.decode(dados);if(a.met!==8)throw new Error('compressão não suportada');
+    return await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()};
+  return{ler,nomes:Object.keys(arqs)}}
+async function lerXlsx(f){
+  if(typeof DecompressionStream==='undefined')throw new Error('navegador antigo; salve como CSV');
+  const z=await unzipXlsx(await f.arrayBuffer()),X=t=>new DOMParser().parseFromString(t||'<x/>','application/xml');
+  const tx=el=>[...el.getElementsByTagName('t')].map(t=>t.textContent).join('');
+  const ss=[...X(await z.ler('xl/sharedStrings.xml')).getElementsByTagName('si')].map(tx);
+  // formatos: datas e porcentagens
+  const st=X(await z.ler('xl/styles.xml')),fmts={};[...st.getElementsByTagName('numFmt')].forEach(n=>fmts[n.getAttribute('numFmtId')]=n.getAttribute('formatCode')||'');
+  const xfs=[...((st.getElementsByTagName('cellXfs')[0]||{getElementsByTagName:()=>[]}).getElementsByTagName('xf'))].map(x=>+x.getAttribute('numFmtId'));
+  const tipoFmt=i=>{const id=xfs[i];if(id===9||id===10)return'pct';if((id>=14&&id<=22)||(id>=45&&id<=47))return'data';const c=String(fmts[id]||'').replace(/"[^"]*"|\[[^\]]*\]/g,'');return/%/.test(c)?'pct':/[dmyh]/i.test(c)?'data':''};
+  const fmtData=n=>{const d=new Date(Math.round((n-25569)*864e5));return pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()+' '+pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())};
+  const colN=r=>{let n=0;for(const ch of r.replace(/\d+/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1};
+  // abas na ordem do arquivo
+  const wb=X(await z.ler('xl/workbook.xml')),rels=X(await z.ler('xl/_rels/workbook.xml.rels')),alvo={};[...rels.getElementsByTagName('Relationship')].forEach(r=>alvo[r.getAttribute('Id')]=r.getAttribute('Target'));
+  const abas=[...wb.getElementsByTagName('sheet')].map(s=>{const t=alvo[s.getAttribute('r:id')]||'';return{nome:s.getAttribute('name'),arq:'xl/'+t.replace(/^\/?xl\//,'').replace(/^\//,'')}});
+  for(const aba of abas){const sh=X(await z.ler(aba.arq));const L=[];
+    [...sh.getElementsByTagName('row')].forEach(row=>{const lin=[];[...row.getElementsByTagName('c')].forEach(c=>{const t=c.getAttribute('t'),vv=c.getElementsByTagName('v')[0],tf=tipoFmt(+c.getAttribute('s')||0);let val='';
+      if(t==='s')val=ss[+(vv&&vv.textContent)]||'';else if(t==='inlineStr')val=tx(c);else if(vv){val=vv.textContent;if(t!=='str'&&t!=='b'&&val!==''&&!isNaN(+val)){const n=+val;val=tf==='data'?fmtData(n):tf==='pct'?String(Math.round(n*10000)/100):String(n)}}
+      lin[colN(c.getAttribute('r'))]=String(val).replace(/[\t\r\n]+/g,' ').trim()});L.push(Array.from(lin,x=>x||''))});
+    const h=L.findIndex((r,i)=>i<25&&r.some(c=>/^munic/i.test(norm(c)))&&r.some(c=>/sem energia|^ucs?\b/i.test(norm(c))));
+    if(h>=0)return L.slice(h).filter(r=>r.some(Boolean)).map(r=>r.join('\t')).join('\n')}
+  throw new Error('nenhuma aba com as colunas Município e UCs sem energia');
+}
+/* tabela da CGREE (CSV ou copiada da planilha): Data/Hora, Distribuidora, Município, UCs sem energia, % das UCs… */
+function linhasTabela(t){const L=String(t).replace(/\r/g,'').split('\n').filter(l=>l.trim());if(L.length<2)return null;
+  const sep=L[0].includes('\t')?'\t':(L[0].split(';').length>L[0].split(',').length?';':',');
+  const cel=l=>{const out=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===sep){out.push(c);c=''}else c+=ch}out.push(c);return out.map(x=>x.trim())};
+  return L.map(cel)}
+function lerTabelaEnergia(t){
+  const T=linhasTabela(t);if(!T)return null;const cab=T[0].map(c=>norm(c));
+  const col=re=>cab.findIndex(c=>re.test(c));
+  const iM=col(/^munic/),iU=col(/sem energia|^ucs?\b/),iD=col(/distribuidora|concessionaria/),iH=col(/data|hora/),iP=col(/^%|percent/),iF=col(/^fonte/),iO=col(/^observ/);
+  if(iM<0||iU<0)return null;
+  return T.slice(1).filter(r=>r[iM]).map(r=>{const est=/^estado/i.test(norm(r[iM]));let q=new Date();
+    const m=String(r[iH]||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})\D+(\d{1,2})[:h](\d{2})?/);if(m)q=new Date(m[3].length===2?2000+ +m[3]:+m[3],+m[2]-1,+m[1],+m[4],+(m[5]||0));
+    return{tipo:'energia',municipio:est?'':munOf(r[iM]),munTxt:r[iM],hora:isoLocal(q),semHora:!m,valor:numC(r[iU]),unidade:'UC',texto:iO>=0?r[iO]:'',
+      extra:Object.assign({distribuidora:iD>=0?r[iD]:'',pct:iP>=0?numDec(r[iP]||''):'',fonte:iF>=0?r[iF]:''},est?{estado:true}:{})}});
+}
+/* ---------- ocorrências do SISGEO: sempre vinculadas a um registro de REDEC ---------- */
+const CLASSES_SG=['Alagamento','Inundação','Deslizamento','Ameaça de deslizamento','Desabamento','Ameaça de desabamento','Queda de árvore','Risco de queda de árvore','Outro'];
+function classeSg(tipo,sub){const t=norm(tipo),s2=norm(sub),x=CLASSES_SG.find(c=>norm(c)===t.trim());if(x)return x;
+  if(/inundac|alagament/.test(t))return/inundac/.test(s2)||(/inundac/.test(t)&&!/alagament/.test(t))?'Inundação':'Alagamento';
+  if(/desliza|desaba/.test(t)){if(/ameaca de desliza/.test(s2))return'Ameaça de deslizamento';if(/desliza/.test(s2)||(!s2&&/desliza/.test(t)&&!/desaba/.test(t)))return'Deslizamento';if(/ameaca de desaba/.test(s2))return'Ameaça de desabamento';if(/desaba|marquise/.test(s2+t))return'Desabamento';return'Outro'}
+  if(/arvore/.test(t))return/risco/.test(s2+t)?'Risco de queda de árvore':'Queda de árvore';return''}
+function lerPos(v){const s2=String(v||'').trim();if(!s2)return['',''];let p=s2.split(/\s*;\s*|,\s+|\s+/);if(p.length<2)p=s2.split(',');if(p.length===4)p=[p[0]+'.'+p[1],p[2]+'.'+p[3]];
+  const a=parseFloat(String(p[0]).replace(',','.')),b=parseFloat(String(p[1]).replace(',','.'));return isFinite(a)&&isFinite(b)&&Math.abs(a)<=90?[a,b]:['','']}
+// linhas copiadas da aba do SISGEO (Ocorrência, Data Ocorrência, Tipo, Subtipo, Endereço, Posição, Situação, Município…)
+function lerTabelaSisgeo(t){const T=linhasTabela(t);if(!T)return null;const cab=T[0].map(c=>norm(c)),col=re=>cab.findIndex(c=>re.test(c));
+  const iEv=col(/^id ?evento/),iN=col(/^ocorrencia$/),iD=col(/^data ocorrencia|^data$/),iT=col(/^tipo$/),iS=col(/^subtipo/),iE=col(/^endereco/),iP=col(/^posicao|^coordenadas/),iSi=col(/^situacao/),iM=col(/^municipio/),iV=col(/^vitimas/),iX=col(/^motivo da exclusao/);
+  if(iT<0||iM<0||(iN<0&&iS<0))return null;let ign=0;
+  const it=T.slice(1).filter(r=>r[iM]).map(r=>{if(iX>=0&&r[iX]){ign++;return null}const cl=classeSg(r[iT],iS>=0?r[iS]:'');if(!cl||cl==='Outro'&&!/desliza|desaba/.test(norm(r[iT]))){ign++;return null}
+    let q=new Date();const m=String(r[iD]||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\D+(\d{1,2}):(\d{2})/);if(m)q=new Date(+m[3],+m[2]-1,+m[1],+m[4],+m[5]);const ps=lerPos(iP>=0?r[iP]:'');
+    return{tipo:'sisgeo',municipio:munOf(r[iM]),munTxt:r[iM],hora:isoLocal(q),semHora:!m,valor:'',texto:'',extra:{numero:iN>=0?r[iN]:'',evento:iEv>=0?r[iEv]:'',classe:cl,subtipo:iS>=0?r[iS]:'',endereco:iE>=0?r[iE]:'',situacao:iSi>=0?r[iSi]:'',vitimas:iV>=0?numC(r[iV])||0:0,lat:ps[0],lon:ps[1],missao_id:''}}}).filter(Boolean);
+  it.ignoradas=ign;return it}
+const ehSisgeo=t=>!!lerTabelaSisgeo(t)||(/#\s*dados/i.test(t)&&/ocorr[eê]ncia\s+sisgeo|n\W{0,2}\s*da\s+ocorr/i.test(t)&&!ehBoletim(t));
+// registros de REDEC (mobilização ou informe) para vincular: planilha + os deste aparelho
+let MIS={t:0,lista:[],erro:''};
+async function carregarMissoes(forcar){
+  if(!forcar&&Date.now()-MIS.t<120000&&MIS.lista.length)return;
+  try{const r=await fetch(S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+'t='+encodeURIComponent(S.cfg.token)+'&so=missoes&_='+Date.now(),{cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.erro||'');MIS={t:Date.now(),lista:j.missoes||[],erro:''}}
+  catch(e){MIS.erro='Não foi possível buscar os registros das REDECs ('+(e.message||'sem conexão')+').'}
+}
+function opcoesMissao(mun){const loc=S.rs.map(r=>({id:r.id,redec:+r.redec,tipo:r.tipo,data:r.data,hora:r.hora,vtr:r.vtr,municipios:[r.mun],sisgeo_evento:r.sge||'',sisgeo_ocorrencia:r.sgo||''}));
+  const todas=[...loc,...MIS.lista.filter(m=>!loc.some(l=>l.id===m.id))].filter(m=>(S.cfg.perfil!=='REDEC'||String(m.redec)===String(S.cfg.redec))&&(!mun||m.municipios.includes(mun)));
+  return todas.sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora))}
+const rotMissao=m=>(m.tipo==='Informe'?'📨 Informe':'🚨 Mobilização')+' · REDEC '+m.redec+' · '+dm(m.data)+(m.hora?' '+m.hora:'')+(m.vtr?' · '+m.vtr:'')+' · '+m.municipios.join(', ');
+// vínculo opcional: só sugere quando o boletim da REDEC citou o mesmo nº de ocorrência ou de evento
+function autoVinculo(x){if(x.extra.missao_id)return;const n=norm(x.extra.numero||''),ev=norm(x.extra.evento||'');if(!n&&!ev)return;
+  const m=opcoesMissao(x.municipio).find(m=>(n&&norm(m.sisgeo_ocorrencia||'').includes(n))||(ev&&norm(m.sisgeo_evento||'')===ev));if(m)x.extra.missao_id=m.id}
+const ehBoletim=t=>/MOBILIZA[ÇC][ÃA]O\s+OPERACIONAL|PARA\s+REGISTRO\s+E\s+CONHECIMENTO|^\W*TIPO\s*:\s*\**\s*(Mobiliza|Inform)/im.test(t);
+function lerColadoApp(t){
+  const pf=S.cfg.perfil;
+  if(pf==='PAINEL'){toast('Este código é só de leitura (painel)');return}
+  if(!ehOrgao()&&/^\W*#\s*ATUALIZA/im.test(t)){escolherSaida(t);return}
+  if(!ehOrgao()&&ehAtender(t)){ED3={frase:t,municipio:munOficial(t),data:dataDaFrase(t)};ED3.semData=!ED3.data;render();return}
+  if((pf==='REDEC'||!pf)&&!ehSisgeo(t)){ED=ler(t);render();return}
+  if(ehAdm()&&ehBoletim(t)){ED=ler(t);render();return}
+  if(ehOrgao()&&ehBoletim(t)){toast('Isso é um boletim de REDEC. O código do '+nomeOrgao()+' lança só os dados do órgão.');return}
+  const itens=lerTabelaEnergia(t)||lerTabelaSisgeo(t)||lerDados(t);
+  if(!itens.length){if(ehAdm()){ED=ler(t);render();return}toast(itens.ignoradas?'Nenhuma linha de alagamento, inundação, deslizamento, desabamento ou árvore no texto colado.':'Não encontrei dados. Use o prompt do '+nomeOrgao()+' (menu ☰), que termina com o bloco #DADOS.');return}
+  ED2={itens,ignoradas:itens.ignoradas||0};render();
+  if(itens.some(x=>x.tipo==='sisgeo'))carregarMissoes().then(()=>{if(ED2){ED2.itens.forEach(x=>{if(x.tipo==='sisgeo'&&x.municipio)autoVinculo(x)});telaConfOrg()}});
+}
+const CAMPOS_ORG={
+  sisgeo:[['extra.numero','Nº da ocorrência','text'],['extra.evento','Nº do evento','text'],['extra.classe','Tipo','sel:'+CLASSES_SG.join('|')],['extra.subtipo','Subtipo','text','f'],['extra.endereco','Endereço','text','f'],['extra.situacao','Situação','text','f'],['extra.vitimas','Vítimas','num'],['extra.lat','Latitude','num'],['extra.lon','Longitude','num']],
+  rio:[['extra.rio','Rio','text','f'],['extra.estacao','Estação','text'],['extra.codigo','Código da estação','text'],['valor','Nível (m)','num'],['extra.fonte','Fonte (INEA, SGB, ANA…)','text'],
+    ['extra.cota_atencao','Cota de atenção (m)','num'],['extra.cota_alerta','Cota de alerta (m)','num'],['extra.cota_alertamax','Cota de alerta máximo (m)','num'],['extra.cota_transb','Cota de transbordamento ou inundação (m)','num'],['extra.cota_severa','Cota de inundação severa (m)','num']],
+  chuva:[['valor','Chuva na última hora (mm)','num'],['extra.acum24','Acumulado 24 h (mm)','num'],['extra.estacao','Estação','text','f']],
+  vento:[['valor','Rajada máxima (km/h)','num'],['extra.estacao','Estação','text']],
+  tempo:[['extra.tmax','Temperatura máxima (°C)','num'],['extra.umin','Umidade mínima (%)','num'],['extra.estacao','Estação','text','f']],
+  energia:[['extra.distribuidora','Distribuidora','text'],['valor','Unidades sem energia','num'],['extra.pct','% das UCs do município','num'],['extra.fonte','Fonte','text'],['texto','Observação (bairros, causa, previsão)','text','f']],
+  resposta:[['extra.categoria','Tipo','sel:'+CAT_RESP.join('|')],['extra.status','Situação','sel:'+ST_RESP.join('|')],['texto','O que foi','text','f'],['extra.quantidade','Quantidade','text','f']],
+  imprensa:[['extra.url','Link','text','f'],['texto','Título','text','f'],['extra.veiculo','Fonte','text','f']]
+};
+const pegar=(o,c)=>c.split('.').reduce((x,k)=>x==null?x:x[k],o);
+const por=(o,c,v)=>{const p=c.split('.');let x=o;p.slice(0,-1).forEach(k=>{x=x[k]||(x[k]={})});x[p[p.length-1]]=v};
+const camposDe=it=>CAMPOS_ORG[it.tipo]||[];
+const selMun=(attr,v)=>`<select ${attr}><option value="">— escolha —</option>${Object.entries(REDECS).map(([r,[n,ms]])=>`<optgroup label="REDEC ${r} – ${n}">${ms.map(m=>`<option ${m===v?'selected':''}>${m}</option>`).join('')}</optgroup>`).join('')}</select>`;
+function telaConfOrg(){
+  const meus=tiposMeus(),it=ED2.itens,ok=it.filter(x=>meus.includes(x.tipo));
+  const avisos=[];if(ED2.ignoradas)avisos.push(ED2.ignoradas+' linha(s) de outros tipos ou excluídas foram deixadas de fora.');if(it.some(x=>!x.municipio&&!(x.extra&&x.extra.estado)))avisos.push('Há município não reconhecido: escolha na lista.');if(it.length>ok.length)avisos.push((it.length-ok.length)+' item(ns) não são do '+nomeOrgao()+' e não serão enviados.');if(it.some(x=>x.semHora&&!x._id))avisos.push('A IA não informou a hora: confira a hora de cada item.');
+  $('main').innerHTML=`<section class="card">
+    <div class="cab"><span class="tag">${esc(nomeOrgao())}</span><span class="dica">${it.length} item(ns) para conferir${it[0]?._id?' · corrige o que já foi enviado':''}</span></div>
+    ${avisos.length?`<ul class="avisos">${avisos.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p class="okmsg">✓ Tudo identificado. Confira e envie.</p>'}
+    ${it.map((x,i)=>{const pode=meus.includes(x.tipo);return`<div class="lanc${pode?'':' off'}"><h3><span>${ICONE_T[x.tipo]||''} ${esc(ROT_T[x.tipo]||x.tipo)}${x.municipio?' · '+esc(x.municipio):x.extra&&x.extra.estado?' · Estado (todos)':''}${x.extra&&x.extra.distribuidora?' · '+esc(x.extra.distribuidora):''}</span><button data-a="tirar" data-i="${i}" aria-label="Tirar este item">✕ tirar</button></h3>
+      ${x.tipo==='sisgeo'?(()=>{const op=opcoesMissao(x.municipio);return`<div class="campos" style="margin-bottom:9px"><label class="f">Vincular a uma saída ou informe da REDEC? (opcional)${op.length?`<select data-ci="${i}" data-ck="extra.missao_id"><option value="">Não vincular</option>${op.map(m=>`<option value="${esc(m.id)}" ${m.id===x.extra.missao_id?'selected':''}>${esc(rotMissao(m))}</option>`).join('')}</select>`:''}</label>${op.length?'':`<p class="dica f" style="margin:0">${MIS.t||MIS.erro?esc(MIS.erro||'Nenhuma mobilização ou informe de REDEC'+(x.municipio?' de '+x.municipio:'')+' nos últimos 20 dias. A ocorrência entra sem vínculo.'):'Buscando os registros das REDECs…'}</p>`}</div>`})():''}
+      <div class="campos">${x.extra&&x.extra.estado?'<p class="f" style="margin:0"><b>Estado (todos)</b> · total da distribuidora</p>':`<label class="f">Município${selMun(`data-ci="${i}" data-ck="municipio"`,x.municipio)}</label>`}<label class="f">Data e hora da informação<input type="datetime-local" data-ci="${i}" data-ck="hora" value="${esc(inputLocal(new Date(x.hora)))}"></label>
+      ${camposDe(x).map(([c,r,t,f])=>{const v=pegar(x,c);if(t.startsWith('sel:'))return`<label${f?' class="f"':''}>${esc(r)}<select data-ci="${i}" data-ck="${c}">${t.slice(4).split('|').map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
+        return`<label${f?' class="f"':''}>${esc(r)}<input data-ci="${i}" data-ck="${c}" ${t==='num'?'inputmode="decimal"':''} value="${esc(t==='num'&&typeof v==='number'?String(v).replace('.',','):v??'')}"></label>`}).join('')}</div>
+      ${!x.municipio&&!(x.extra&&x.extra.estado)?`<div class="err">Município não reconhecido${x.munTxt?' ("'+esc(x.munTxt)+'")':''}: escolha na lista.</div>`:''}${pode?'':`<div class="err">O código do ${esc(nomeOrgao())} não lança ${esc(ROT_T[x.tipo]||x.tipo)}.</div>`}</div>`}).join('')}
+  </section>
+  <div class="rodape"><button class="b" data-a="cancelar-org">✕ Cancelar</button><button class="b ok" data-a="enviar-org">✓ Enviar ${ok.length} para a planilha</button></div>`;
+  $('main').scrollTop=0;
+}
+function editarOrg(e){const i=+e.target.dataset.ci,c=e.target.dataset.ck,x=ED2&&ED2.itens[i];if(!x)return;let v=e.target.value;
+  if(c==='hora'){if(v)x.hora=isoLocal(new Date(v));x.semHora=false;return}
+  const cp=camposDe(x).find(q=>q[0]===c);if(cp&&cp[2]==='num')v=v===''?'':numDec(v);
+  por(x,c,v);if(c==='municipio'&&x.tipo==='sisgeo'){x.extra.missao_id='';autoVinculo(x)}if(c==='municipio'&&e.type==='change'){const y=$('main').scrollTop;telaConfOrg();$('main').scrollTop=y}}
+const slugL=s=>norm(s).replace(/[^a-z0-9]+/g,'').slice(0,18);
+const idL=x=>{const d=new Date(x.hora),q=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+pad(d.getHours())+pad(d.getMinutes());const e=x.extra||{};
+  return['L',S.cfg.perfil||'X',x.tipo,slugL(x.municipio||(x.extra&&x.extra.estado?'estado':'')),q,slugL(e.numero||e.codigo||e.estacao||e.rio||e.url||e.distribuidora||(x.tipo==='resposta'?(e.categoria||'')+x.texto:''))].filter(Boolean).join('-')};
+function enviarOrg(){
+  const meus=tiposMeus(),sel=ED2.itens.filter(x=>meus.includes(x.tipo));
+  if(!sel.length){toast('Nada que o seu código possa enviar');return}
+  if(sel.some(x=>!x.municipio&&!(x.extra&&x.extra.estado))){toast('Escolha o município de todos os itens');return}
+  sel.forEach(x=>{
+    if(x.tipo==='tempo')x.valor=x.extra.tmax??'';
+    const id=x._id||idL(x),i=S.ls.findIndex(r=>r.id===id),ant=i>=0?S.ls[i]:null;
+    const R={id,tipo:x.tipo,orgao:nomeOrgao(),municipio:x.municipio,hora:x.hora,valor:x.valor??'',unidade:x.unidade||'',texto:x.texto||'',extra:x.extra||{},rev:(ant?.rev||0)+1,srev:ant?.srev||0,erro:'',em:Date.now()};
+    if(i>=0)S.ls.splice(i,1);S.ls.unshift(R);S.lsDel=S.lsDel.filter(z=>z!==id)});
+  ED2=null;salvar();render();toast((sel.length>1?sel.length+' itens ':'')+(S.cfg.url?(navigator.onLine?'enviando…':'sem sinal: fica na fila'):'guardado neste aparelho'));sync(false);
+}
+const packL=r=>({id:r.id,tipo:r.tipo,municipio:r.municipio,hora:r.hora,valor:r.valor,unidade:r.unidade,texto:r.texto,extra:r.extra});
+function resumoL(r){const e=r.extra||{},f=v=>v===''||v===undefined||v===null?'':String(v).replace('.',',');
+  return r.tipo==='rio'?(e.rio?e.rio+' ':'')+(e.estacao?'('+e.estacao+') ':'')+f(r.valor)+' m':r.tipo==='chuva'?[f(r.valor)?f(r.valor)+' mm/h':'',f(e.acum24)?f(e.acum24)+' mm em 24 h':''].filter(Boolean).join(' · '):r.tipo==='vento'?f(r.valor)+' km/h':r.tipo==='tempo'?[f(e.tmax)?f(e.tmax)+' °C':'',f(e.umin)?f(e.umin)+'%':''].filter(Boolean).join(' · '):r.tipo==='energia'?(e.distribuidora?e.distribuidora+' ':'')+f(r.valor)+' sem energia'+(f(e.pct)?' ('+f(e.pct)+'%)':''):r.tipo==='sisgeo'?(e.classe||'')+(e.numero?' · '+e.numero:''):r.tipo==='resposta'?(e.categoria||'')+' · '+(e.status||''):r.tipo==='imprensa'?(r.texto||e.url||''):''}
+function verL(id){const r=S.ls.find(x=>x.id===id);if(!r)return;const [c,t]=estado(r),e=r.extra||{};
+  const linhas=camposDe(r).map(([k,rot])=>{const v=pegar(r,k);return v===''||v===undefined||v===null?'':rot+': '+v}).filter(Boolean);
+  folha(`<h2>${ICONE_T[r.tipo]||''} ${esc(r.municipio||'Estado (todos)')} · ${esc(ROT_T[r.tipo]||r.tipo)}</h2>
+  <p class="dica">${esc(r.orgao)} · ${esc(dmhm(r.hora))} · <span class="st ${c}">${t}</span>${r.erro&&c==='err'?'<br>Motivo: '+esc(r.erro):''}</p>
+  <pre>${esc(linhas.join('\n')+(r.tipo==='sisgeo'&&e.missao_id?'\nVinculado a: '+e.missao_id:''))}</pre>
+  <div class="acoes"><button class="b" data-a="corrigir-l" data-id="${esc(r.id)}">✎ Corrigir</button><button class="b perigo" data-a="excluir-l" data-id="${esc(r.id)}">🗑️ Excluir</button><button class="b" data-a="fechar">Fechar</button></div>`)}
+function telaImprensa(){if(S.cfg.perfil==='PAINEL'){toast('Este código é só de leitura (painel)');return}
+  folha(`<h2>🔗 Link de imprensa ou rede social</h2><form class="form" id="f-imp">
+  <label>Link<input name="url" type="url" required placeholder="https://…" autocomplete="off"></label>
+  <label>Município${selMun('name="mun" required','')}</label>
+  <label>Título ou assunto (opcional)<input name="titulo" placeholder="Ex.: Chuva alaga ruas do Centro"></label>
+  <div class="acoes"><button class="b pri" type="submit">Enviar</button><button class="b" type="button" data-a="fechar">Fechar</button></div>
+  <p class="dica">Aparece no painel, na ficha do município. Qualquer código pode enviar.</p></form>`)}
+function enviarImprensa(f){const url=String(f.url||'').trim();if(!/^https?:\/\//i.test(url)){toast('Cole um link que comece com http');return}if(!f.mun){toast('Escolha o município');return}
+  let veic='';try{veic=new URL(url).hostname.replace(/^www\./,'')}catch(_){}
+  ED2={itens:[{tipo:'imprensa',municipio:f.mun,hora:isoLocal(new Date()),texto:String(f.titulo||'').trim(),extra:{url,veiculo:veic}}]};fecha();enviarOrg()}
+const PROMPT_BASE=`Você vai me ajudar a registrar informações no Painel Situacional da Defesa Civil do Estado do Rio de Janeiro (SEDEC-RJ). Eu vou ditar ou colar informações soltas (boletins, prints, planilhas). A cada mensagem, responda só com o bloco abaixo, atualizado, dentro de um bloco de código, e fora dele, em uma linha, o que faltou.
+
+Regras:
+- Não invente nada. O que eu não disser fica "Não informado".
+- Números só com algarismos. Horário como 14:30. Data dd/mm/aaaa.
+- Se houver mais de um município, repita o bloco a partir da linha MUNICÍPIO para cada um.
+- Use o nome oficial do município (lista no fim) e corrija erros de ditado em nomes de municípios, rios e bairros.
+`;
+const PROMPTS={
+CEMADEN:PROMPT_BASE+`
+Para cada município, informe a leitura mais recente de cada estação. Se houver mais de um rio no mesmo município, repita o bloco.
+
+#DADOS
+MUNICÍPIO:
+DATA:
+HORA:
+RIO:
+NÍVEL (m):
+COTA DE ALERTA (m):
+COTA DE TRANSBORDAMENTO (m):
+ESTAÇÃO:
+CHUVA NA ÚLTIMA HORA (mm):
+CHUVA ACUMULADA EM 24 H (mm):
+RAJADA MÁXIMA DE VENTO (km/h):
+TEMPERATURA MÁXIMA (°C):
+UMIDADE RELATIVA MÍNIMA (%):
+OBSERVAÇÃO:`,
+CGREE:PROMPT_BASE+`
+#DADOS
+MUNICÍPIO:
+DATA:
+HORA:
+DISTRIBUIDORA: (Light, Enel RJ…; se o município tiver mais de uma, repita o bloco para cada uma)
+UNIDADES CONSUMIDORAS SEM ENERGIA:
+% DAS UCs DO MUNICÍPIO:
+PREVISÃO DE RESTABELECIMENTO:
+OBSERVAÇÃO: (bairros, causa, concessionária)`,
+CESTAD:PROMPT_BASE+`
+Para cada deslocamento de equipe, ajuda humanitária ou outro apoio, escreva uma linha RESPOSTA no formato: tipo; situação; o que foi; quantidade
+(tipo: Ajuda humanitária, Deslocamento de equipe, Recurso financeiro, Material ou equipamento; situação: Solicitado, Autorizado, Em deslocamento, Entregue).
+
+#DADOS
+MUNICÍPIO:
+DATA:
+HORA:
+RESPOSTA:
+OBSERVAÇÃO:`,
+SISGEO:PROMPT_BASE+`
+Use para registrar ocorrências do SISGEO. Se ela estiver ligada a uma saída ou a um informe de REDEC, o vínculo é escolhido no aplicativo.
+Tipos que interessam: Alagamento, Inundação, Deslizamento, Ameaça de deslizamento, Desabamento, Ameaça de desabamento, Queda de árvore, Risco de queda de árvore.
+Repita o bloco a partir de MUNICÍPIO para cada ocorrência. COORDENADAS no formato -22.5432, -44.1712.
+
+#DADOS
+MUNICÍPIO:
+DATA:
+HORA:
+Nº DO EVENTO SISGEO:
+Nº DA OCORRÊNCIA SISGEO:
+TIPO:
+SUBTIPO:
+ENDEREÇO:
+COORDENADAS:
+SITUAÇÃO:
+VÍTIMAS:
+OBSERVAÇÃO:`
+};
+PROMPTS.RIOS=PROMPT_BASE+`
+Use para registrar o nível dos rios lido nas fontes oficiais: Sistema de Alerta de Cheias do INEA (alertadecheias.inea.rj.gov.br), SACE do Serviço Geológico do Brasil (sgb.gov.br/sace) ou telemetria da ANA.
+Para cada estação, repita o bloco a partir da linha MUNICÍPIO. Se houver mais de uma estação no mesmo município, repita também.
+Informe as cotas que a fonte tiver; as que não existirem ficam "Não informado". Cotas do INEA: atenção, alerta, alerta máximo e transbordamento. Cotas do SGB: atenção, alerta, inundação (escreva em COTA DE TRANSBORDAMENTO OU INUNDAÇÃO) e inundação severa.
+Escreva os níveis e as cotas em METROS. Se a fonte mostrar em centímetros (o SGB e a ANA costumam usar cm), divida por 100 (ex.: 310 cm = 3,10 m).
+DATA e HORA são as da leitura na fonte, não as de agora.
+
+#DADOS
+MUNICÍPIO:
+DATA:
+HORA:
+RIO:
+ESTAÇÃO:
+CÓDIGO DA ESTAÇÃO:
+FONTE:
+NÍVEL (m):
+COTA DE ATENÇÃO (m):
+COTA DE ALERTA (m):
+COTA DE ALERTA MÁXIMO (m):
+COTA DE TRANSBORDAMENTO OU INUNDAÇÃO (m):
+COTA DE INUNDAÇÃO SEVERA (m):
+OBSERVAÇÃO:`;
+const LINK_PROMPT=`
+
+Se houver matérias de imprensa ou postagens em redes sociais sobre a situação, acrescente uma linha para cada uma no formato:
+LINK: endereço | título | fonte`;
+
+/* ---------- "todas as ocorrências atendidas": só muda a situação, não cria boletim ---------- */
+const isoD=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const ehAtender=t=>{const n=norm(t);return t.length<400&&!/#\s*dados/i.test(t)&&!ehBoletim(t)&&/ocorr/.test(n)&&/atendid/.test(n)&&/\b(todas|todos|ja foram|foram|estao)\b/.test(n)&&!/\bnao (foram|estao)\b/.test(n)};
+function dataDaFrase(t){const n=norm(t),h=new Date();
+  if(/\banteontem\b/.test(n)){h.setDate(h.getDate()-2);return isoD(h)}
+  if(/\bontem\b/.test(n)){h.setDate(h.getDate()-1);return isoD(h)}
+  if(/\bhoje\b/.test(n))return isoD(h);
+  const m=n.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  if(m){const y=m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):h.getFullYear(),d=new Date(y,+m[2]-1,+m[1]);if(!m[3]&&d>h)d.setFullYear(y-1);return isNaN(d)?'':isoD(d)}
+  const m2=n.match(/\bdia (\d{1,2})\b/);if(m2){const d=new Date(h.getFullYear(),h.getMonth(),+m2[1]);if(d>h)d.setMonth(d.getMonth()-1);return isoD(d)}
+  return''}
+function telaAtender(){
+  const E=ED3,rm=REDEC_DE(E.municipio),fora=S.cfg.perfil==='REDEC'&&E.municipio&&rm&&String(rm)!==String(S.cfg.redec);
+  $('main').innerHTML=`<section class="card">
+    <div class="cab"><span class="tag">✅ Ocorrências atendidas</span></div>
+    <p class="dica" style="font-style:italic">"${esc(E.frase.trim())}"</p>
+    ${!E.data?`<ul class="avisos"><li><b>A frase não diz a data.</b> Qual é a data das ocorrências que foram atendidas?</li></ul>`:''}
+    ${!E.municipio?`<ul class="avisos"><li>Município não identificado. Escolha na lista.</li></ul>`:''}
+    ${fora?`<ul class="avisos"><li>${esc(E.municipio)} é da REDEC ${rm}. O seu código só altera municípios da REDEC ${esc(S.cfg.redec)}.</li></ul>`:''}
+    <div class="campos"><label class="f">Município${selMun('data-at="municipio"',E.municipio)}</label>
+      <label class="f">Data das ocorrências<input type="date" data-at="data" value="${esc(E.data)}" max="${isoD(new Date())}" ${E.semData?'autofocus':''}></label></div>
+    <p class="dica" style="margin-top:10px">${E.municipio&&E.data?`Vai marcar como <b>atendidas</b> todas as ocorrências de <b>${esc(E.municipio)}</b> nos boletins de <b>${esc(dataBR(E.data))}</b>.`:'Escolha o município e a data.'} Desalojados, desabrigados, SE e o restante do boletim não mudam, e nenhum boletim novo é criado.</p>
+  </section>
+  <div class="rodape"><button class="b" data-a="cancelar-at">✕ Cancelar</button><button class="b ok" data-a="confirmar-at">✓ Confirmar</button></div>`;
+  $('main').scrollTop=0;if(E.semData)setTimeout(()=>document.querySelector('[data-at=data]')?.focus(),50);
+}
+function confirmarAt(){const E=ED3;
+  if(!E.municipio){toast('Escolha o município');return}if(!E.data){toast('Informe a data das ocorrências');document.querySelector('[data-at=data]')?.focus();return}
+  if(E.data>isoD(new Date())){toast('A data não pode ser no futuro');return}
+  const rm=REDEC_DE(E.municipio);if(S.cfg.perfil==='REDEC'&&String(rm)!==String(S.cfg.redec)){toast(E.municipio+' não é da sua REDEC');return}
+  S.atq.push({id:uid(),municipio:E.municipio,data:E.data});
+  S.rs.forEach(r=>{if(r.mun===E.municipio&&r.data===E.data)r.atend='Sim'}); // a cópia deste aparelho também fica "Sim"
+  ED3=null;salvar();render();toast(S.cfg.url?(navigator.onLine?'Enviando…':'Sem sinal: fica na fila'):'Configure a planilha no menu ☰');sync(false);
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('submit',e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+  if(e.target.id==='f-cfg'){const ant=S.cfg;S.cfg={url:f.url.trim().replace(/(\/exec)(?:https?:.*)$/,'$1'),token:f.token.trim(),operador:f.operador.trim(),redec:f.redec};
+    if(ant.url===S.cfg.url&&ant.token===S.cfg.token){S.cfg.perfil=ant.perfil||'';S.cfg.orgao=ant.orgao||''}
+    salvar();fecha();render();toast('Configuração salva');detectarPerfil().then(()=>sync(true))}
+  else if(e.target.id==='f-imp')enviarImprensa(f)});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+  if(a==='ler'){const t=$('colar').value.trim();if(t.length<20){toast('Cole o texto primeiro');return}lerColadoApp(t)}
+  else if(a==='enviar-org')enviarOrg();
+  else if(a==='atualizar'){maisRecente(id).then(()=>{ED4={id,hora:agora(),texto:''};render()})}
+  else if(a==='registros'){fecha();ED5={dias:30,redec:'',q:'',lista:null};carregarRegistros()}
+  else if(a==='reg-voltar'){ED5=null;REG_VOLTA=null;render()}
+  else if(a==='reg-carregar')carregarRegistros();
+  else if(a==='reg-abrir')abrirRegistro(id,'corrigir');
+  else if(a==='reg-atualizar')abrirRegistro(id,'atualizar');
+  else if(a==='reg-copiar')abrirRegistro(id,'copiar');
+  else if(a==='reg-excluir'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Toque de novo para excluir da planilha';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🗑️ Excluir'}},3500);return}
+    if(!S.del.includes(id))S.del.push(id);S.rs=S.rs.filter(x=>x.id!==id);if(ED5&&ED5.lista)ED5.lista=ED5.lista.filter(x=>x.id!==id);salvar();render();sync(false);toast('Excluído da planilha')}
+  else if(a==='encerrar'){const r=S.rs.find(x=>x.id===id);if(!r)return;
+    if(r.tipo==='Informe'){r.aberta=false;salvar();render();toast('Acompanhamento encerrado (o informe continua na planilha)')}
+    else{ED4={id,hora:agora(),texto:'Retorno da equipe à base da REDEC '+r.redec+'. Missão encerrada.',fim:true};render()}}
+  else if(a==='cancelar-atu'){ED4=null;render()}
+  else if(a==='geo'){if(!navigator.geolocation){toast('Este aparelho não informa a localização');return}toast('Buscando a localização…');
+    navigator.geolocation.getCurrentPosition(p=>{const f=fmtCoord([p.coords.latitude,p.coords.longitude]),pr=' (precisão de '+Math.round(p.coords.accuracy)+' m)';
+      if(b.dataset.alvo==='atu'&&ED4){const el=$('atu-coord');if(el)el.value=f;ED4.coord=f}else if(ED){ED.coord=f;const y=$('main').scrollTop;telaConferir();$('main').scrollTop=y}
+      toast('Localização: '+f+pr)},e=>toast(e.code===1?'Permita o acesso à localização no navegador':'Não consegui a localização agora'),{enableHighAccuracy:true,timeout:20000,maximumAge:60000})}
+  else if(a==='enviar-atu'){const tx=$('colar').value.trim(),co=($('atu-coord')||{}).value?.trim()||'';if(tx.length<3&&!co){toast('Escreva o que aconteceu');return}aplicarAtualizacao(ED4.id,$('atu-hora').value||agora(),tx,!!ED4.fim,co)}
+  else if(a==='saida-esc'){fecha();const tx=PEND_ATU;PEND_ATU='';aplicarAtualizacao(id,agora(),tx,false)}
+  else if(a==='confirmar-at')confirmarAt();
+  else if(a==='cancelar-at'){ED3=null;render()}
+  else if(a==='cancelar-org'){ED2=null;render()}
+  else if(a==='tirar'){ED2.itens.splice(+b.dataset.i,1);if(!ED2.itens.length){ED2=null;render();toast('Nada para enviar')}else telaConfOrg()}
+  else if(a==='ver-l')verL(id);
+  else if(a==='corrigir-l'){const r=S.ls.find(x=>x.id===id);ED2={itens:[Object.assign(clone(r),{_id:r.id})]};fecha();render()}
+  else if(a==='excluir-l'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Toque de novo para excluir';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🗑️ Excluir'}},3500);return}
+    const r=S.ls.find(x=>x.id===id);if(r&&(r.srev||0)>0)S.lsDel.push(id);S.ls=S.ls.filter(x=>x.id!==id);salvar();fecha();lista();topo();sync(false);toast('Excluído'+(r&&r.srev?' (sai da planilha também)':''))}
+  else if(a==='prompt-org')copiar(PROMPTS[b.dataset.p]+LINK_PROMPT+'\n\nMunicípios do estado do Rio de Janeiro (use os nomes exatamente assim):\n'+LISTA_REDECS+'\n\nSe entendeu, responda só "Pronto. Pode mandar os dados." e aguarde.','Prompt copiado. Cole na sua IA como primeira mensagem.');
+  else if(a==='imprensa')telaImprensa();
+  else if(a==='colar-clip'){try{const t=await navigator.clipboard.readText();if(t){$('colar').value=t;toast('Colado')}else toast('Área de transferência vazia')}catch(_){$('colar').focus();toast('Toque e segure na caixa e escolha Colar')}}
+  else if(a==='enviar')enviar();
+  else if(a==='cancelar'){ED=null;render()}
+  else if(a==='ver')ver(id);
+  else if(a==='copiar-txt')copiar(S.rs.find(r=>r.id===id)?.texto||'','Boletim copiado (sem o bloco #DADOS)');
+  else if(a==='corrigir'){fecha();maisRecente(id).then(r=>{if(!r)return;ED=Object.assign(clone(r),{_id:r.id,comDados:true});render()})}
+  else if(a==='excluir'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Toque de novo para excluir';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🗑️ Excluir'}},3500);return}
+    const r=S.rs.find(x=>x.id===id);if(r&&(r.srev||0)>0)S.del.push(id);S.rs=S.rs.filter(x=>x.id!==id);salvar();fecha();lista();topo();sync(false);toast('Excluído'+(r&&r.srev?' (sai da planilha também)':''))}
+  else if(a==='prompt')copiar(P_IA,'Prompt copiado. Cole na sua IA como primeira mensagem.');
+  else if(a==='config')config();
+  else if(a==='sync'){fecha();sync(true)}
+  else if(a==='fechar')fecha();
+});
+function editarCampo(e){if(e.target.dataset?.ci!==undefined){editarOrg(e);return}
+  if(e.target.dataset?.at&&ED3){ED3[e.target.dataset.at]=e.target.value;if(e.type==='change')telaAtender();return}const k=e.target.dataset?.k;if(!k||!ED)return;const v=e.target.value;if(e.target.tagName==='SELECT')e.target.classList.toggle('vazio',!v);
+  ED[k]=k==='ocs'?v.split('\n').map(s=>s.trim()).filter(Boolean):v;
+  if(e.type==='change'&&['tipo','mun','redec'].includes(k)){if(k==='mun'&&!ED.redec)ED.redec=String(REDEC_DE(v));if(k==='tipo'){ED.status=v==='Informe'?'Informe':'Ativa'}const y=$('main').scrollTop;telaConferir();$('main').scrollTop=y}}
+document.addEventListener('input',editarCampo);document.addEventListener('change',editarCampo);
+// arquivo CSV: lê como UTF-8; se vier do Excel (acentos quebrados), relê em Windows-1252
+document.addEventListener('change',e=>{if(e.target.id!=='arq-csv')return;const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){folha(`<h2>PDF não dá para ler direto</h2><p>O PDF não guarda a tabela como tabela, e os números podem se misturar entre municípios. Faça assim:</p><ol class="lt"><li>Abra a sua IA e cole o <b>prompt da CGREE</b> (menu ☰).</li><li>Anexe o PDF e peça os dados.</li><li>Cole a resposta aqui e confira.</li></ol><div class="acoes"><button class="b pri" data-a="prompt-org" data-p="CGREE">🤖 Copiar o prompt da CGREE</button><button class="b" data-a="fechar">Fechar</button></div>`);return}
+  if(/\.xls$/i.test(f.name)){toast('Formato antigo do Excel (.xls): salve como .xlsx ou CSV e abra de novo');return}
+  if(/\.xlsx$/i.test(f.name)){lerXlsx(f).then(t=>{$('colar').value=t;toast(f.name+': '+(t.split('\n').length-1)+' linha(s)');lerColadoApp(t)}).catch(err=>toast('Não foi possível ler a planilha: '+(err.message||err)));return}
+  const ler=enc=>new Promise((ok,erro)=>{const r=new FileReader();r.onload=()=>ok(String(r.result||''));r.onerror=erro;r.readAsText(f,enc)});
+  ler('utf-8').then(t=>/\uFFFD/.test(t)?ler('windows-1252'):t).then(t=>{t=t.replace(/^\uFEFF/,'');if(t.trim().length<20){toast('Arquivo vazio');return}
+    $('colar').value=t;const n=t.split('\n').filter(l=>l.trim()).length-1;toast(f.name+': '+n+' linha(s)');lerColadoApp(t)}).catch(()=>toast('Não foi possível ler o arquivo'))});
+$('folha').addEventListener('click',e=>{if(e.target.id==='folha')fecha()});
+$('b-menu').onclick=menu;
+// modo claro ou escuro: segue o celular até a pessoa escolher; a escolha fica guardada neste aparelho
+const temaEscuro=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const marcarTema=()=>{document.documentElement.toggleAttribute('data-escuro',temaEscuro());$('b-tema').setAttribute('aria-label',temaEscuro()?'Mudar para o modo claro':'Mudar para o modo escuro');document.querySelector('meta[name=theme-color]')?.setAttribute('content',temaEscuro()?'#0b1422':'#0f1b2d')};
+$('b-tema').onclick=()=>{const n=temaEscuro()?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('bc-tema',n)}catch(_){}marcarTema();toast(n==='dark'?'Modo escuro':'Modo claro')};
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',marcarTema);marcarTema();
+render();if(pendentes())setTimeout(()=>sync(false),2500);
+if(S.cfg.url&&S.cfg.token&&!S.cfg.perfil)detectarPerfil();
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai$|claudeusercontent/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teste de estresse – Boletim de Campo IA (piloto)</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+:root{color-scheme:light dark;--fundo:light-dark(#f3f4f6,#0e1117);--sup:light-dark(#fff,#161b24);--sup2:light-dark(#f8f9fa,#1b212c);--borda:light-dark(#e3e5e8,#2a313d);--texto:light-dark(#111827,#e6e9ef);--texto3:light-dark(#6b7280,#8b95a5);--ok:light-dark(#15803d,#3fb871);--err:light-dark(#b91c1c,#f0716b);--aviso:light-dark(#b45309,#f0a03c);--ia:#5b3cc4}
+*{box-sizing:border-box}body{margin:0;background:var(--fundo);color:var(--texto);font:15px/1.45 system-ui,"IBM Plex Sans",sans-serif}
+header{background:#0f1b2d;color:#fff;padding:12px 16px;border-bottom:3px solid #e8590c;display:flex;gap:10px;align-items:center}
+header b{font-size:16px}header small{display:block;color:#b9c3d3;font-size:12.5px}
+main{max-width:1100px;margin:0 auto;padding:14px;display:grid;gap:12px}
+.card{background:var(--sup);border:1px solid var(--borda);border-radius:14px;padding:14px}
+h2{font-size:16px;margin:0 0 8px}
+.dica{font-size:13.5px;color:var(--texto3);margin:0 0 8px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px}
+label{display:grid;gap:3px;font-size:12.5px;font-weight:600}
+input,select{border:1px solid var(--borda);background:var(--sup2);border-radius:9px;padding:8px;font:inherit;color:var(--texto);min-height:40px}
+.b{border:1px solid var(--borda);background:var(--sup2);border-radius:11px;min-height:44px;padding:0 14px;font:inherit;font-weight:600;cursor:pointer;color:var(--texto)}
+.b.pri{background:var(--ia);border-color:var(--ia);color:#fff}.b[disabled]{opacity:.5;cursor:not-allowed}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+.kpi{background:var(--sup2);border-radius:11px;padding:10px 12px}.kpi small{display:block;color:var(--texto3);font-size:12.5px}.kpi b{font-size:22px;font-variant-numeric:tabular-nums}
+.barra{height:10px;background:var(--sup2);border-radius:99px;overflow:hidden;margin-top:6px}.barra i{display:block;height:100%;background:var(--ia);width:0}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--borda);white-space:nowrap}
+th{color:var(--texto3);font-weight:600;position:sticky;top:0;background:var(--sup)}
+.rol{max-height:420px;overflow:auto}
+.ok{color:var(--ok)}.err{color:var(--err)}.av{color:var(--aviso)}
+pre{white-space:pre-wrap;background:var(--sup2);border-radius:10px;padding:10px;font-size:13px}
+svg text{fill:var(--texto3);font-size:11px}
+</style>
+</head>
+<body>
+<header><img src="logo-defesacivil.png" width="34" height="35" alt=""><div><b>Teste de estresse da IA</b><small>Boletim de Campo – IA (piloto) · simula as equipes de um dia de evento contra a planilha piloto</small></div></header>
+<main>
+<section class="card">
+  <h2>Configuração</h2>
+  <p class="dica">Usa a planilha <b>piloto</b> e o Groq de verdade: cada chamada gasta a cota grátis do dia. Use um código de perfil ADMIN/FE-SEDEC (no teste ele não passa pelo freio por código). As chamadas ficam marcadas como <i>teste</i> na aba USO_IA.</p>
+  <form id="f" class="grade">
+    <label>Endereço do Apps Script piloto<input name="url" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label>Código de acesso (ADMIN)<input name="token" type="password" required></label>
+    <label>Equipes<input name="equipes" type="number" min="1" max="40" value="15"></label>
+    <label>Atualizações por equipe<input name="atus" type="number" min="0" max="20" value="9"></label>
+    <label>Duração do dia simulado (min)<input name="dur" type="number" min="3" max="720" value="60"></label>
+    <label>Pico: registros novos em (min)<input name="pico" type="number" min="1" max="30" value="3"></label>
+  </form>
+  <p class="dica" id="plano" style="margin-top:8px"></p>
+  <div class="acoes"><button class="b pri" id="ir">▶ Iniciar teste</button><button class="b" id="parar" disabled>■ Parar</button><button class="b" id="csv" disabled>⬇ Baixar CSV</button><button class="b" id="copiar" disabled>📋 Copiar resumo</button></div>
+  <div class="barra"><i id="prog"></i></div>
+</section>
+<section class="card">
+  <h2>Resultado</h2>
+  <div class="kpis" id="kpis"></div>
+  <svg id="graf" viewBox="0 0 1000 170" width="100%" height="170" role="img" aria-label="Tempo de resposta de cada chamada"></svg>
+  <p class="dica">Cada ponto é uma chamada: altura = tempo que o agente esperou (com as novas tentativas). <span style="color:#5b3cc4">●</span> modelo principal · <span style="color:#e8590c">●</span> modelo reserva · <span style="color:#b91c1c">●</span> falhou (iria para a fila do app).</p>
+  <pre id="resumo" hidden></pre>
+</section>
+<section class="card"><h2>Chamadas</h2><div class="rol"><table><thead><tr><th>#</th><th>prevista</th><th>equipe</th><th>tipo</th><th>resultado</th><th>espera (s)</th><th>tentativas</th><th>modelo</th><th>tokens</th></tr></thead><tbody id="tb"></tbody></table></div></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id),F=$('f'),w=ms=>new Promise(r=>setTimeout(r,ms));
+try{const c=JSON.parse(localStorage.getItem('boletimia.v1')||'{}').cfg||{};if(c.url)F.url.value=c.url}catch(_){}
+// ----- banco de textos (como um agente escreveria) -----
+const MUN=[['Barra Mansa','Vila Nova'],['Resende','Paraíso'],['Volta Redonda','Retiro'],['Petrópolis','Quitandinha'],['Teresópolis','Caleme'],['Nova Friburgo','Córrego Dantas'],['Angra dos Reis','Banqueta'],['Duque de Caxias','Pilar'],['Nova Iguaçu','Austin'],['São Gonçalo','Jardim Catarina'],['Campos dos Goytacazes','Parque Guarus'],['Macaé','Lagomar'],['Itaperuna','Cidade Nova'],['Valença','Barroso'],['Paraty','Ilha das Cobras']];
+const NOMES=['cap bm Silva','1º ten bm Rocha','sgt bm Souza','subten bm Lima','cb bm Pereira','sd bm Costa','maj bm Andrade','sgt bm Melo'];
+const pick=a=>a[Math.floor(Math.random()*a.length)],hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+'h'+String(m%60).padStart(2,'0');
+const NOVOS=[
+ (e)=>`${hm(e.h)} saimos da base na vtr ${e.vtr} com ${e.n1} e ${e.n2} pra ${e.mun}, bairro ${e.bai}. chuva forte desde a madrugada, a dcm pediu apoio.`,
+ (e)=>`Saida ${hm(e.h)} vtr ${e.vtr}, equipe ${e.n1}, ${e.n2}. Destino ${e.mun} (${e.bai}). Coordenador municipal informou deslizamento atingindo 2 casas e 8 desalojados.`,
+ (e)=>`mobilização: ${hm(e.h)} deslocamento da equipe (${e.n1} e ${e.n2}) na ${e.vtr} para ${e.mun}. Informação inicial de alagamento no ${e.bai} e queda de árvore na via principal.`,
+ (e)=>`Informe da defesa civil de ${e.mun}: desde as ${hm(e.h-40)} chove forte, alagamento no ${e.bai}, 3 vias interditadas, 15 desalojados em casa de parentes, sem óbitos. Prefeitura avalia decretar SE.`,
+ (e)=>`${hm(e.h)} equipe redec saiu na ${e.vtr} c/ ${e.n1} pra ${e.mun}. Rio subindo no ${e.bai}, ${e.coord}.`
+];
+const ATUS=[
+ (e)=>`${hm(e.h)} chegamos em ${e.mun}, reunião com o coordenador municipal na sede.`,
+ (e)=>`${hm(e.h)} vistoria no ${e.bai}: deslizamento na rua ${pick(['das Flores','São José','Projetada A','do Contorno'])}, 3 casas interditadas, desalojados subiu pra ${10+Math.floor(Math.random()*40)}.`,
+ (e)=>`${hm(e.h)} prefeito vai decretar SE nível ${pick(['1','2'])} e pediu ${pick(['2','5','10'])} kits de ajuda humanitária.`,
+ (e)=>`nova ocorrência ${hm(e.h)}: queda de árvore sobre rede elétrica na rua ${pick(['A','B','C'])}, ${e.coord}. Concessionária acionada.`,
+ (e)=>`${hm(e.h)} abriram 1 ponto de apoio na escola municipal do ${e.bai}, ${5+Math.floor(Math.random()*30)} desabrigados lá.`,
+ (e)=>`${hm(e.h)} sobrevoo/vistoria concluída, sem novas ocorrências. Equipe segue acompanhando o nível do rio.`,
+ (e)=>`${hm(e.h)} todas as ocorrências atendidas segundo a DCM. ${pick(['Sem feridos.','1 ferido leve encaminhado ao hospital.','Sem óbitos.'])}`,
+ (e)=>`${hm(e.h)} ocorrência sisgeo C2026${String(Math.floor(Math.random()*1e7)).padStart(7,'0')} vinculada. Afetados: ${50+Math.floor(Math.random()*400)}.`,
+ (e)=>`${hm(e.h)} chuva diminuiu, equipe apoiando interdição preventiva de 6 imóveis no ${e.bai}.`,
+ (e)=>`${hm(e.h)} retorno da equipe à base da redec. missão encerrada.`
+];
+const coordAl=()=>(-22-Math.random()*0.9).toFixed(5)+', '+(-42.2-Math.random()*2.2).toFixed(5);
+// ----- plano: pico de registros novos no início + atualizações espalhadas -----
+function plano(){const q=+F.equipes.value||15,a=+F.atus.value||0,dur=(+F.dur.value||60)*60000,pico=(+F.pico.value||3)*60000,L=[];
+  for(let t=0;t<q;t++){const [mun,bai]=MUN[t%MUN.length],e={eq:t+1,mun,bai,vtr:pick(['ABT','ASE','UR','VTR'])+'-'+(10+t),n1:pick(NOMES),n2:pick(NOMES),h:7*60+Math.floor(Math.random()*90),coord:coordAl()};
+    L.push({eq:t+1,modo:'novo',em:Math.random()*pico,texto:pick(NOVOS)(e),ctx:{}});
+    const passos=Array.from({length:a},()=>pico+Math.random()*(dur-pico)).sort((x,y)=>x-y);
+    passos.forEach((em,k)=>{e.h+=20+Math.floor(Math.random()*50);e.coord=coordAl();const f=k===a-1?ATUS[ATUS.length-1]:pick(ATUS.slice(0,-1));
+      L.push({eq:t+1,modo:'atualizacao',em,texto:f(e),ctx:{saida:{municipio:mun,vtr:e.vtr,data:'',ultimo:''}}})})}
+  return L.sort((x,y)=>x.em-y.em)}
+function mostraPlano(){const q=+F.equipes.value||15,a=+F.atus.value||0,n=q*(1+a),d=+F.dur.value||60;
+  $('plano').textContent=`${n} chamadas: ${q} registros novos nos primeiros ${F.pico.value} min (pico) e ${q*a} atualizações espalhadas em ${d} min. Estimativa: ${Math.round(n*1.8)} mil tokens (≈1,8 mil por chamada). ${d<300?'O dia está comprimido: a pressão por minuto fica maior que num dia real, então o teste é mais duro que a realidade.':''}`}
+F.addEventListener('input',mostraPlano);mostraPlano();
+// ----- execução -----
+let R=[],parar=false,t0=0,total=0;
+async function chamada(c){const cfg={url:F.url.value.trim(),token:F.token.value.trim()};const ini=performance.now();c.tent=0;
+  for(;;){c.tent++;let j;
+    try{const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'estruturar',teste:true,token:cfg.token,operador:'TESTE DE ESTRESSE',modo:c.modo,texto:c.texto,contexto:Object.assign({redec:''},c.ctx)})});j=await r.json()}
+    catch(e){j={ok:false,codigo:'rede',erro:String(e.message||e)}}
+    if(j.ok){c.res='ok';c.modelo=j.modelo;c.reserva=j.reserva;c.tokens=j.tokens||0;c.restDia=j.restante_dia;break}
+    if(j.codigo==='limite'&&c.tent<3&&(j.espera||0)<=40){c.res='aguardando '+(j.espera||10)+' s';desenha();await w(Math.max(3,j.espera||10)*1000);continue}
+    c.res=j.codigo==='limite'?'limite':'falha';c.erro=j.erro||'';break}
+  c.ms=performance.now()-ini;desenha()}
+async function rodar(){if(!F.reportValidity())return;R=plano().map((c,i)=>Object.assign(c,{i:i+1,res:'⏳'}));total=R.length;parar=false;t0=performance.now();
+  $('ir').disabled=true;$('parar').disabled=false;$('csv').disabled=true;$('copiar').disabled=true;$('resumo').hidden=true;desenha();
+  const vivas=[];for(const c of R){if(parar)break;const falta=c.em-(performance.now()-t0);if(falta>0)await w(falta);if(parar)break;c.inicio=performance.now()-t0;c.res='…';desenha();vivas.push(chamada(c))}
+  await Promise.all(vivas);$('ir').disabled=false;$('parar').disabled=true;$('csv').disabled=false;$('copiar').disabled=false;await resumo()}
+$('ir').onclick=rodar;$('parar').onclick=()=>{parar=true};
+// ----- painel -----
+const pct=(a,p)=>{if(!a.length)return 0;const s=a.slice().sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*s.length))]};
+const s1=ms=>(ms/1000).toFixed(1).replace('.',',');
+function nums(){const fe=R.filter(c=>c.ms!==undefined),ok=fe.filter(c=>c.res==='ok'),t=ok.map(c=>c.ms);
+  return{fe:fe.length,ok:ok.length,lim:fe.filter(c=>c.res==='limite').length,fal:fe.filter(c=>c.res==='falha').length,res:ok.filter(c=>c.reserva).length,
+    ret:fe.filter(c=>c.tent>1).length,p50:pct(t,.5),p95:pct(t,.95),max:t.length?Math.max(...t):0,tok:ok.reduce((s,c)=>s+(c.tokens||0),0)}}
+function desenha(){const n=nums();
+  $('prog').style.width=(total?100*n.fe/total:0)+'%';
+  $('kpis').innerHTML=[['Chamadas feitas',n.fe+' / '+total],['Estruturadas',n.ok+(n.fe?' ('+Math.round(100*n.ok/n.fe)+'%)':'')],['Tempo típico (mediana)',s1(n.p50)+' s'],['95% em até',s1(n.p95)+' s'],
+    ['Usaram modelo reserva',n.res],['Precisaram esperar o limite',n.ret],['Não estruturadas',n.lim+n.fal],['Tokens gastos',n.tok.toLocaleString('pt-BR')]]
+    .map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('');
+  const fe=R.filter(c=>c.ms!==undefined),dur=Math.max(1,...R.map(c=>c.em))||1,mx=Math.max(10000,...fe.map(c=>c.ms));
+  $('graf').innerHTML=`<line x1="40" y1="150" x2="990" y2="150" stroke="currentColor" opacity=".2"/><text x="4" y="14">${s1(mx)} s</text><text x="4" y="150">0</text><text x="40" y="166">início</text><text x="950" y="166">fim</text>`+
+    fe.map(c=>`<circle cx="${40+950*c.em/dur}" cy="${150-140*c.ms/mx}" r="4" fill="${c.res!=='ok'?'#b91c1c':c.reserva?'#e8590c':'#5b3cc4'}"><title>#${c.i} ${c.modo} · ${s1(c.ms)} s · ${c.modelo||c.res}</title></circle>`).join('');
+  $('tb').innerHTML=R.filter(c=>c.res!=='⏳').slice(-400).reverse().map(c=>`<tr><td>${c.i}</td><td>${s1(c.em)} s</td><td>${c.eq}</td><td>${c.modo==='novo'?'novo':'atualização'}</td><td class="${c.res==='ok'?'ok':/aguard|…/.test(c.res)?'av':'err'}" title="${(c.erro||'').replace(/"/g,'')}">${c.res}</td><td>${c.ms!==undefined?s1(c.ms):''}</td><td>${c.tent||''}</td><td>${(c.modelo||'').split('/').pop()}${c.reserva?' (reserva)':''}</td><td>${c.tokens||''}</td></tr>`).join('')}
+async function resumo(){const n=nums();let st=null;
+  try{const r=await fetch(F.url.value.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'ia_status',token:F.token.value.trim()})});st=await r.json()}catch(_){}
+  const mins=(performance.now()-t0)/60000,med=n.ok?Math.round(n.tok/n.ok):0;
+  const txt=[`TESTE DE ESTRESSE – Boletim de Campo com IA integrada (piloto)`,`Data: ${new Date().toLocaleString('pt-BR')}`,
+    `Cenário: ${F.equipes.value} equipes × (1 registro novo + ${F.atus.value} atualizações) = ${total} chamadas em ${mins.toFixed(0)} min; pico de ${F.equipes.value} registros novos em ${F.pico.value} min.`,'',
+    `Estruturadas pela IA: ${n.ok} de ${n.fe} (${n.fe?Math.round(100*n.ok/n.fe):0}%).`,
+    `Tempo de resposta (o que o agente espera): mediana ${s1(n.p50)} s · 95% em até ${s1(n.p95)} s · máximo ${s1(n.max)} s.`,
+    `Modelo reserva usado em ${n.res} chamada(s); ${n.ret} chamada(s) esperaram o limite por minuto e foram repetidas.`,
+    `Não estruturadas: ${n.lim+n.fal} (no app, iriam para a fila e seriam estruturadas depois, ou enviadas como texto livre).`,
+    `Tokens: ${n.tok.toLocaleString('pt-BR')} no total, ${med.toLocaleString('pt-BR')} por chamada em média.`,
+    st&&st.ok?`Uso registrado hoje na planilha (inclui outros testes): ${st.hoje.chamadas} chamadas, ${st.hoje.ok} ok, ${st.hoje.limite429} recusas por limite, ${st.hoje.tokens.toLocaleString('pt-BR')} tokens. Por modelo: `+Object.entries(st.por_modelo).map(([m,v])=>`${m.split('/').pop()} ${v.ok} ok/${v.tokens.toLocaleString('pt-BR')} tokens`).join('; ')+'.':'',
+    `Custo: R$ 0,00 (plano gratuito do Groq).`].filter(x=>x!=='').join('\n');
+  $('resumo').textContent=txt;$('resumo').hidden=false}
+$('copiar').onclick=async()=>{try{await navigator.clipboard.writeText($('resumo').textContent);$('copiar').textContent='✓ Copiado'}catch(_){}};
+$('csv').onclick=()=>{const cab=['n','prevista_s','inicio_s','equipe','tipo','resultado','espera_s','tentativas','modelo','reserva','tokens','erro','texto'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const csv=[cab.join(';'),...R.map(c=>[c.i,(c.em/1000).toFixed(1),c.inicio!==undefined?(c.inicio/1000).toFixed(1):'',c.eq,c.modo,c.res,c.ms!==undefined?(c.ms/1000).toFixed(2):'',c.tent||'',c.modelo||'',c.reserva?'sim':'',c.tokens||'',c.erro||'',c.texto].map(q).join(';'))].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='teste-estresse-ia.csv';a.click()};
+desenha();
+}
+</script>
+</body>
+</html>
