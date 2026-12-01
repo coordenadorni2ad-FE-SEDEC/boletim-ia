@@ -288,7 +288,10 @@ function novoId(base){let n=2;while(S.rs.some(r=>r.id===base+'-'+n))n++;return b
 function mesmaSaida(id){const L=S.rs.filter(r=>r.id===id||(r.id.startsWith(id+'-')&&/^\d+$/.test(r.id.slice(id.length+1))));
   return L.find(r=>!encerrado(r))||L.sort((a,b)=>(b.em||0)-(a.em||0))[0]||null}
 function decidirColisao(){const id=chave(ED),ex=mesmaSaida(id);if(!ex)return true;
-  if(ED._ia&&encerrado(ex)){ED._id=novoId(id);return true}
+  const inf=ED.tipo==='Informe';
+  if(ED._ia&&!inf&&encerrado(ex)){ED._id=novoId(id);return true}
+  if(inf){folha(`<h2>Já existe um informe de ${esc(ex.mun)} hoje</h2><p>Há um informe de <b>${esc(ex.mun)}</b> registrado em ${esc(dm(ex.data))}${ex.hora?' às '+esc(ex.hora):''}.</p>
+    <div class="menu"><button class="b pri" data-a="col-nova">📨 É um novo informe (registro separado)</button><button class="b" data-a="col-subst">✎ Substituir o informe anterior</button><button class="b" data-a="fechar">Voltar à conferência</button></div>`);return false}
   folha(`<h2>Já existe este registro</h2><p>Já há ${encerrado(ex)?'uma saída <b>encerrada</b>':'uma saída <b>ativa</b>'} ${ex.vtr?'da <b>'+esc(ex.vtr)+'</b> ':''}em <b>${esc(ex.mun)}</b> no dia ${esc(dm(ex.data))}${ex.linha?.[0]?.hora?' (desde '+esc(ex.linha[0].hora)+')':''}.</p>
     <div class="menu"><button class="b pri" data-a="col-nova">🆕 É uma nova saída (registro separado)</button><button class="b" data-a="col-atu">${ED._ia?'➕ É atualização daquela saída':'✎ Substituir o registro anterior'}</button><button class="b" data-a="fechar">Voltar à conferência</button></div>`);
   return false}
@@ -481,7 +484,7 @@ function campo([k,rot,tp='text',larg='',so]){
 }
 function telaConferir(){
   const id=ED._id||chave(ED),ant=ED._id?S.rs.find(r=>r.id===id):mesmaSaida(id),av=avisos(ED);
-  const cabTx=!ant?'Registro novo':ED._id?'Atualiza o registro já enviado (vai para a versão '+((ant.v||1)+1)+')':ED._ia&&encerrado(ant)?'Registro novo (nova saída: a anterior já foi encerrada)':'⚠️ Já existe um registro igual: ao enviar, você escolhe se é nova saída';
+  const cabTx=!ant?'Registro novo':ED._id?'Atualiza o registro já enviado (vai para a versão '+((ant.v||1)+1)+')':ED.tipo==='Informe'?'⚠️ Já existe um informe deste município hoje: ao enviar, você escolhe se é novo ou substitui':ED._ia&&encerrado(ant)?'Registro novo (nova saída: a anterior já foi encerrada)':'⚠️ Já existe um registro igual: ao enviar, você escolhe se é nova saída';
   // a mesma VTR ainda ativa em outro município: lembrar de encerrar aquela saída
   const outra=!ED._mud&&ED.tipo==='Mobilização'&&ED.vtr?abertas().find(r=>r.id!==id&&r.vtr&&slug(r.vtr)===slug(ED.vtr)&&norm(r.mun)!==norm(ED.mun)):null;
   $('main').innerHTML=`<section class="card">
@@ -513,7 +516,7 @@ function enviar(){
 function gravar(X,msg){
   const id=X._id||chave(X),i=S.rs.findIndex(r=>r.id===id),ant=i>=0?S.rs[i]:null;
   const R=Object.assign({},X,{id,v:(ant?.v||0)+1,rev:(ant?.rev||0)+1,srev:ant?.srev||0,erro:'',em:Date.now()});
-  R.aberta=X._fim||X.remoto||ant?.remoto?false:R.tipo==='Mobilização'?R.status!=='Encerrada':ant?ant.aberta!==false:true;
+  R.aberta=X._fim||X.remoto||ant?.remoto?false:R.tipo==='Mobilização'?R.status!=='Encerrada':false; // piloto: informe é registro e conhecimento, não saída
   delete R._id;delete R._mud;delete R._fim;delete R._ia;delete R._base;delete R._txt;
   if(X._iaq){S.iaq=S.iaq.filter(q=>q.id!==X._iaq);delete R._iaq}
   if(i>=0)S.rs.splice(i,1);S.rs.unshift(R);S.del=S.del.filter(x=>x!==id);ED=null;ED4=null;salvar();render();
@@ -521,7 +524,7 @@ function gravar(X,msg){
 }
 
 /* ---------- saída em andamento: lançar só a atualização do momento ---------- */
-const abertas=()=>S.rs.filter(r=>r.aberta&&!(r.tipo==='Mobilização'&&r.status==='Encerrada')&&(Date.now()-new Date(r.data+'T12:00').getTime())<4*864e5).sort((a,b)=>(b.em||0)-(a.em||0));
+const abertas=()=>S.rs.filter(r=>r.aberta&&r.tipo==='Mobilização'&&r.status!=='Encerrada'&&(Date.now()-new Date(r.data+'T12:00').getTime())<4*864e5).sort((a,b)=>(b.em||0)-(a.em||0));
 const hTxt=h=>{const [H,M]=String(h||'').split(':');return H?(+H)+'h'+(M&&M!=='00'?M:''):''};
 const RX_LT=/^(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*h?\s*[:–-]\s*(.{3,})$/;
 const tiraIni=l=>semAst(String(l)).replace(/^[^\p{L}\p{N}]+/u,'').trim();
@@ -843,6 +846,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
     S.iaq=S.iaq.filter(x=>x.id!==id);salvar();render()}
   else if(a==='priv'){telaPriv()}
   else if(a==='col-nova'&&ED){fecha();ED._id=novoId(chave(ED));enviar()}
+  else if(a==='col-subst'&&ED){fecha();const ex=mesmaSaida(chave(ED));if(ex){ED._id=ex.id;enviar()}}
   else if(a==='col-atu'&&ED){fecha();const ex=mesmaSaida(chave(ED));if(!ex)return;
     if(ED._ia&&ED._txt){const t=ED._txt;if(ED._iaq)S.iaq=S.iaq.filter(q=>q.id!==ED._iaq);salvar();ED=null;ED4={id:ex.id,hora:agora(),texto:t};render();toast('Texto levado para a saída de '+ex.mun+'. Toque em ✨ Estruturar e conferir.')}
     else{ED._id=ex.id;enviar()}}
