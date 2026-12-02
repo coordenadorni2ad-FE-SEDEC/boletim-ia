@@ -717,7 +717,7 @@ const MAPA_NUM=[['desabrigados','DESABRIGADOS','Nº de desabrigados'],['desaloja
   ['feridos','FERIDOS'],['desaparecidos','DESAPARECIDOS'],['pontos_apoio','PONTOS DE APOIO','Nº de pontos de apoio abertos'],['abrigos','ABRIGOS','Nº de abrigos abertos']];
 // JSON da IA (registro novo) → boletim de WhatsApp + bloco #DADOS, no formato do prompt padrão
 function textoNovoIA(d,falta){
-  const mob=d.tipo!=='Informe',mun=munOficial(nv(d.municipio))||cap(nv(d.municipio)),C=x=>nv(x)||'[confirmar]',X=x=>nv(x)||'Não informado';
+  const mob=!/inform/i.test(nv(d.tipo)),mun=munOficial(nv(d.municipio))||cap(nv(d.municipio)),C=x=>nv(x)||'[confirmar]',X=x=>nv(x)||'Não informado';
   const rd=REDECS[nv(d.redec)]?nv(d.redec):String(REDEC_DE(mun)||S.cfg.redec||''),rn=REDECS[rd]?REDECS[rd][0].toUpperCase():'[confirmar]';
   const data=/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(nv(d.data))?nv(d.data):dataBR(hoje());
   const lt=(d.linha_do_tempo||[]).filter(f=>nv(f.fato)).map(f=>({hora:hIA(f.hora)||agora(),texto:ponto(cap(nv(f.fato)))}));
@@ -784,7 +784,13 @@ function textoOrgaoIA(d){const L=['#DADOS'];
     else if(x.tipo==='energia')L.push(...cab,'DISTRIBUIDORA: '+nIA(x.distribuidora),'UNIDADES CONSUMIDORAS SEM ENERGIA: '+nIA(x.ucs_sem_energia),'PERCENTUAL DAS UCs DO MUNICÍPIO: '+nIA(x.percentual_ucs),
       'PREVISÃO DE RESTABELECIMENTO: '+nIA(x.previsao),obs,'')}
   return L.join('\n')}
-function conferirIA(item,j){const meta=metaIA(j,item.id);
+// a IA devolve texto livre nesses campos: padroniza (ex.: "Sim - SE nível 1" → "Sim – SE Nível I", "informe" → "Informe")
+function normIA(d){if(!d)return d;
+  if(d.tipo!==undefined&&d.tipo!==null&&!d.itens)d.tipo=/inform/i.test(nv(d.tipo))?'Informe':'Mobilização';
+  for(const o of [d,d.mudou])if(o){if('se' in o)o.se=seNorm(nv(o.se))||null;
+    for(const k of ['ajuda_humanitaria','ocorrencias_atendidas'])if(k in o)o[k]=simNao(nv(o[k]))||null}
+  return d}
+function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);
   if(item.modo==='orgao'){const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
     ED=null;ED4=null;lerColadoApp(t);if(ED2){ED2._ia=meta;ED2._iaq=item.id;ED2._txt=item.texto;telaConfOrg()}return}
   travaSE(j.dados,item.texto,meta);
