@@ -35,7 +35,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 main{flex:1;overflow-y:auto;padding:12px max(12px,env(safe-area-inset-left)) 16px;display:flex;flex-direction:column;gap:12px}
 .card{background:var(--sup);border:1px solid var(--borda);border-radius:16px;padding:14px;width:min(720px,100%);margin:0 auto}
 .card.alerta{background:var(--acento-suave);border-color:transparent}
-.card.saida{border:2px solid var(--ok)}.campos label:has([data-r=q]){grid-column:1/-1}.reg+.reg{border-top:1px solid var(--borda);padding-top:10px;margin-top:10px}.saida__it+.saida__it{border-top:1px solid var(--borda);padding-top:10px;margin-top:10px}.saida__tit{margin:0;font-size:15px}
+.card.saida{border:2px solid var(--ok)}.atalhos{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.atalhos .b{flex:1 1 200px}.atalhos .b.vazio{opacity:.6}.campos label:has([data-r=q]){grid-column:1/-1}.reg+.reg{border-top:1px solid var(--borda);padding-top:10px;margin-top:10px}.saida__it+.saida__it{border-top:1px solid var(--borda);padding-top:10px;margin-top:10px}.saida__tit{margin:0;font-size:15px}
 h1{font-size:19px;margin:0 0 4px}h2{font-size:16px;margin:0 0 8px}
 .dica{font-size:13.5px;color:var(--texto3);margin:0 0 8px}
 .okmsg{margin:8px 0;color:var(--ok);font-weight:600;font-size:14.5px}
@@ -440,7 +440,7 @@ function telaColar(){
   const pf=S.cfg.perfil;
   $('main').innerHTML=`${!S.cfg.url||!S.cfg.token?`<div class="card alerta"><b>Falta ligar a planilha.</b> Sem isso os registros ficam só neste aparelho.<div class="acoes"><button class="b pri" data-a="config">⚙️ Configurar agora</button></div></div>`:''}
   ${tiposMeus().includes('resposta')?'<div id="card-resp"></div>':''}
-  ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':cardIAQ()+(ehOrgao()?'':cardSaidas())+cardIA()}
+  ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':(ehOrgao()?'':barraAtalhos())+cardIAQ()+(ehOrgao()?'':cardSaidas())+cardIA()}
   <section class="card"><h2>Registros deste aparelho</h2><div id="lista"></div></section>`;
   lista();if($('card-resp'))cardRespostas();
 }
@@ -632,26 +632,26 @@ async function maisRecente(id){const r=S.rs.find(x=>x.id===id);
     if(dif){Object.assign(r,R);salvar();toast('Trouxe a versão mais recente da planilha')}}catch(e){}
   return r}
 function telaRegistros(){const E=ED5;
-  $('main').innerHTML=`<section class="card"><div class="cab"><span class="tag">🗂️ Registros da planilha</span><span class="dica">${ehAdm()?'todas as REDECs':'REDEC '+esc(S.cfg.redec||'')}</span></div>
-  <p class="dica">Boletins e informes já enviados, de qualquer aparelho. Abra um para corrigir, inclusive os encerrados. Ao enviar, a planilha substitui o registro, sem duplicar.</p>
-  <div class="campos"><label>Período<select data-r="dias">${[[7,'7 dias'],[30,'30 dias'],[60,'60 dias'],[180,'6 meses'],[365,'1 ano']].map(([v,t])=>`<option value="${v}"${+E.dias===v?' selected':''}>${t}</option>`).join('')}</select></label>
+  $('main').innerHTML=`<section class="card"><div class="cab"><span class="tag">${E.ativas?'🟢 Saídas ativas':'🗂️ Registros enviados'}</span><span class="dica">${ehAdm()?'todas as REDECs':'REDEC '+esc(S.cfg.redec||'')}</span></div>
+  <p class="dica">${E.ativas?'Saídas ainda não encerradas, lançadas de qualquer aparelho nos últimos 4 dias. Toque em ➕ Atualizar e escreva só o fato novo.':'Boletins e informes já enviados, de qualquer aparelho. Abra um para corrigir, inclusive os encerrados. Ao enviar, a planilha substitui o registro, sem duplicar.'}</p>
+  <div class="campos">${E.ativas?'':`<label>Período<select data-r="dias">${[[7,'7 dias'],[30,'30 dias'],[60,'60 dias'],[180,'6 meses'],[365,'1 ano']].map(([v,t])=>`<option value="${v}"${+E.dias===v?' selected':''}>${t}</option>`).join('')}</select></label>`}
   ${ehAdm()?`<label>REDEC<select data-r="redec"><option value="">Todas</option>${Object.keys(REDECS).map(k=>`<option value="${k}"${String(E.redec)===k?' selected':''}>REDEC ${k} – ${esc(REDECS[k][0])}</option>`).join('')}</select></label>`:''}
   <label>Buscar<input type="search" data-r="q" value="${esc(E.q||'')}" placeholder="município, VTR, situação…"></label></div>
   <div id="reg-lista">${listaRegistros()}</div></section>
   <div class="rodape"><button class="b" data-a="reg-voltar">← Voltar</button><button class="b" data-a="reg-carregar">⟳ Recarregar</button></div>`}
 function listaRegistros(){const E=ED5;
   if(E.carregando)return'<p class="dica">Buscando na planilha…</p>';if(E.erro)return`<ul class="avisos"><li>${esc(E.erro)}</li></ul>`;if(!E.lista)return'';
-  const q=norm(E.q||''),L=E.lista.filter(r=>!q||norm([r.municipios.join(' '),r.vtr,r.situacao,r.operador,'redec '+r.redec,r.status,r.tipo].join(' ')).includes(q));
-  if(!L.length)return'<p class="dica">Nenhum registro nesse filtro.</p>';
-  return`<p class="dica">${L.length} registro(s)</p>`+L.map(r=>`<div class="reg"><p class="saida__tit">${r.tipo==='Informe'?'📨':'🚨'} <b>${esc(r.municipios.join(', ')||'—')}</b> · REDEC ${esc(r.redec)} · ${esc(dm(r.data))} ${esc(r.hora)}${r.vtr?' · '+esc(r.vtr):''}${r.tipo!=='Informe'?` · <b>${esc(r.status||'—')}</b>`:''}</p>
+  const q=norm(E.q||''),L=E.lista.filter(r=>!E.ativas||ativaReg(r)).filter(r=>!q||norm([r.municipios.join(' '),r.vtr,r.situacao,r.operador,'redec '+r.redec,r.status,r.tipo].join(' ')).includes(q));
+  if(!L.length)return`<p class="dica">${E.ativas?'Nenhuma saída ativa'+(E.q?' nesse filtro':'')+'.':'Nenhum registro nesse filtro.'}</p>`;
+  return`<p class="dica">${L.length} ${E.ativas?(L.length>1?'saídas ativas':'saída ativa'):'registro(s)'}</p>`+L.map(r=>`<div class="reg"><p class="saida__tit">${r.tipo==='Informe'?'📨':'🚨'} <b>${esc(r.municipios.join(', ')||'—')}</b> · REDEC ${esc(r.redec)} · ${esc(dm(r.data))} ${esc(r.hora)}${r.vtr?' · '+esc(r.vtr):''}${r.tipo!=='Informe'?` · <b>${esc(r.status||'—')}</b>`:''}</p>
     <p class="dica" style="margin:2px 0 6px">${esc(r.situacao)}${r.operador?' · enviado por '+esc(r.operador):''}</p>
-    <div class="acoes"><button class="b pri" data-a="reg-abrir" data-id="${esc(r.id)}">✏️ Corrigir</button>${r.tipo!=='Informe'&&r.status!=='Encerrada'?`<button class="b" data-a="reg-atualizar" data-id="${esc(r.id)}">➕ Atualizar</button>`:''}<button class="b" data-a="reg-copiar" data-id="${esc(r.id)}">📋 Copiar</button><button class="b" data-a="reg-excluir" data-id="${esc(r.id)}">🗑️ Excluir</button></div></div>`).join('')}
+    <div class="acoes"><button class="b pri" data-a="reg-abrir" data-id="${esc(r.id)}">✏️ Corrigir</button>${r.tipo!=='Informe'&&r.status!=='Encerrada'?`<button class="b" data-a="reg-atualizar" data-id="${esc(r.id)}">➕ Atualizar</button>`:''}${E.ativas?`<button class="b" data-a="reg-encerrar" data-id="${esc(r.id)}">✅ Encerrar</button>`:''}<button class="b" data-a="reg-copiar" data-id="${esc(r.id)}">📋 Copiar</button>${E.ativas?'':`<button class="b" data-a="reg-excluir" data-id="${esc(r.id)}">🗑️ Excluir</button>`}</div></div>`).join('')}
 async function carregarRegistros(){if(!ED5)return;
   if(!S.cfg.url||!S.cfg.token){ED5.erro='Configure a planilha no menu ☰.';render();return}
   if(!navigator.onLine){ED5.erro='Sem internet: esta lista vem da planilha.';render();return}
   ED5.carregando=true;ED5.erro='';render();
   try{const j=await getJ(Object.assign({so:'registros',dias:ED5.dias},ED5.redec?{redec:ED5.redec}:{}));
-    if(!Array.isArray(j.registros))throw new Error('A planilha ainda está com o Apps Script antigo. Instale o código novo (setup e Nova versão) para usar esta lista.');ED5.lista=j.registros}
+    if(!Array.isArray(j.registros))throw new Error('A planilha ainda está com o Apps Script antigo. Instale o código novo (setup e Nova versão) para usar esta lista.');ED5.lista=j.registros;if(ED5.ativas){let A=j.registros;if(S.cfg.perfil==='REDEC'&&S.cfg.redec)A=A.filter(r=>String(+r.redec)===String(+S.cfg.redec));ED5.lista=A;SAIDAS.lista=A.filter(r=>r.tipo!=='Informe'&&r.status!=='Encerrada')}}
   catch(e){ED5.erro=e.message||'Não consegui buscar na planilha.'}
   if(ED5){ED5.carregando=false;render()}}
 async function abrirRegistro(id,modo){toast('Abrindo…');let j;
@@ -660,7 +660,8 @@ async function abrirRegistro(id,modo){toast('Abrindo…');let j;
   if(C===loc&&loc.rev>(loc.srev||0))toast('Há alteração deste aparelho ainda não enviada: abrindo a versão daqui');
   if(modo==='copiar'){copiar(C.texto||'','Boletim copiado');return}
   REG_VOLTA=ED5;ED5=null;
-  if(modo==='atualizar')ED4={id,hora:agora(),texto:''};else ED=Object.assign(clone(C),{_id:id,comDados:true});
+  if(modo==='atualizar')ED4={id,hora:agora(),texto:''};
+  else if(modo==='encerrar')ED4={id,hora:agora(),texto:'Retorno da equipe à base da REDEC '+C.redec+'. Missão encerrada.',fim:true};else ED=Object.assign(clone(C),{_id:id,comDados:true});
   render()}
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.r;if(!k||!ED5||k!=='q')return;ED5.q=e.target.value;const el=$('reg-lista');if(el)el.innerHTML=listaRegistros()});
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.r;if(!k||!ED5||k==='q')return;ED5[k]=e.target.value;carregarRegistros()});
@@ -668,11 +669,18 @@ document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.datase
 // saídas ativas da REDEC lançadas em outro aparelho (ou por outro agente) aparecem no cartão verde;
 // a que foi encerrada em outro aparelho sai do cartão. Cópia com alteração ainda não enviada não é tocada.
 let SAIDAS_T=0;
-async function saidasDaPlanilha(forca){if(S.cfg.perfil!=='REDEC'||!S.cfg.url||!S.cfg.token||!navigator.onLine)return;
+const SAIDAS={lista:null};
+const ativaReg=r=>r.tipo!=='Informe'&&r.status!=='Encerrada'&&!(S.rs.find(x=>x.id===r.id)||{}).status?.startsWith?.('Encerrad');
+function nSaidas(){const ids=new Set((SAIDAS.lista||[]).filter(ativaReg).map(r=>r.id));abertas().forEach(r=>ids.add(r.id));return ids.size}
+function barraAtalhos(){if(!podeRegistros())return'';const n=nSaidas(),sabe=SAIDAS.lista!==null||n>0;
+  return`<div class="atalhos"><button class="b${sabe&&!n?' vazio':''}" data-a="ativas">🟢 ${sabe?(n?'Saídas ativas ('+n+')':'Nenhuma saída ativa'):'Saídas ativas'}</button><button class="b" data-a="registros">🗂️ Registros enviados</button></div>`}
+async function saidasDaPlanilha(forca){if(!podeRegistros()||!S.cfg.url||!S.cfg.token||!navigator.onLine)return;
   if(!forca&&Date.now()-SAIDAS_T<120000)return;SAIDAS_T=Date.now();
   let L;try{const j=await getJ({so:'registros',dias:4});if(!Array.isArray(j.registros))return;L=j.registros}catch(e){return}
-  let mudou=false;
-  for(const r of L){if(r.tipo==='Informe'||(S.cfg.redec&&String(+r.redec)!==String(+S.cfg.redec)))continue;
+  if(S.cfg.perfil==='REDEC'&&S.cfg.redec)L=L.filter(r=>String(+r.redec)===String(+S.cfg.redec));
+  SAIDAS.lista=L.filter(r=>r.tipo!=='Informe'&&r.status!=='Encerrada');
+  let mudou=S.cfg.perfil!=='REDEC';if(!mudou)
+  for(const r of L){if(r.tipo==='Informe')continue;
     const loc=S.rs.find(x=>x.id===r.id),enc=r.status==='Encerrada';
     if(loc){if(loc.rev>(loc.srev||0)||loc.status==='Encerrada')continue;
       if(enc&&loc.aberta){loc.aberta=false;loc.status='Encerrada';mudou=true}
@@ -680,7 +688,7 @@ async function saidasDaPlanilha(forca){if(S.cfg.perfil!=='REDEC'||!S.cfg.url||!S
       continue}
     if(enc)continue;
     try{const C=guardarCopia(daPlanilha(await getJ({so:'registro',id:r.id})));C.aberta=true;mudou=true}catch(e){}}
-  if(mudou){salvar();if(!ED&&!ED2&&!ED3&&!ED4&&!ED5)render()}}
+  salvar();if(!ED&&!ED2&&!ED3&&!ED4&&!ED5)render()}
 addEventListener('online',()=>saidasDaPlanilha(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)saidasDaPlanilha()});
 function escolherSaida(t){const A=abertas();
@@ -991,7 +999,7 @@ const QUEM_PROMPT={REDEC:['REDECs','boletim de mobilização operacional ou info
 const botaoPrompt=k=>{const [quem,ass]=QUEM_PROMPT[k];return`<button class="b bp" data-a="${k==='REDEC'?'prompt':'prompt-org'}" data-p="${k}">🤖<span><b>Prompt ${esc(quem)}</b><small>${esc(ass)}</small></span></button>`};
 function menu(){folha(`<h2>Menu</h2><div class="menu">
   ${(ehOrgao()?(S.cfg.perfil==='CEMADEN'?['CEMADEN','RIOS']:S.cfg.perfil==='CESTAD'?['SISGEO','CESTAD']:[S.cfg.perfil]):ehAdm()?['REDEC','SISGEO','CESTAD','CEMADEN','RIOS','CGREE']:['REDEC','SISGEO']).map(botaoPrompt).join('')}
-  ${podeRegistros()?'<button class="b" data-a="registros">🗂️ Registros da planilha (abrir e corrigir)</button>':''}
+  ${podeRegistros()?'<button class="b" data-a="ativas">🟢 Saídas ativas</button><button class="b" data-a="registros">🗂️ Registros enviados (abrir e corrigir)</button>':''}
   <button class="b" data-a="imprensa">🔗 Enviar link de imprensa ou rede social</button>
   <a class="b" href="${linkPainel()}" target="_blank" rel="noopener">📊 Abrir o painel</a>
   <button class="b" data-a="sync">⟳ Enviar o que está na fila</button>
@@ -1521,6 +1529,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   else if(a==='enviar-org')enviarOrg();
   else if(a==='atualizar'){maisRecente(id).then(()=>{ED4={id,hora:agora(),texto:''};render()})}
   else if(a==='registros'){fecha();ED5={dias:30,redec:'',q:'',lista:null};carregarRegistros()}
+  else if(a==='ativas'){fecha();ED5={dias:4,redec:'',q:'',lista:null,ativas:true};carregarRegistros()}
+  else if(a==='reg-encerrar')abrirRegistro(id,'encerrar');
   else if(a==='reg-voltar'){ED5=null;REG_VOLTA=null;render()}
   else if(a==='reg-carregar')carregarRegistros();
   else if(a==='reg-abrir')abrirRegistro(id,'corrigir');
