@@ -805,8 +805,10 @@ async function cardRespostas(){const el=$('card-resp');if(!el)return;const L=awa
   if(!L.length){$('card-resp').innerHTML='';return}
   $('card-resp').innerHTML=`<section class="card"><h2>🚚 Ajudas e respostas em andamento (${L.length})</h2><p class="dica">Toque para mudar a situação. Vai para a conferência antes de enviar.</p>${L.map((l,i)=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(l.municipio)}</b> · ${esc(l.extra.categoria||'')} · <span class="st fila">${esc(l.extra.status||'')}</span></p>
     <p class="dica" style="margin:2px 0 6px">${esc(l.texto||'')}${l.extra.quantidade?' · '+esc(l.extra.quantidade):''} · desde ${esc(dmhm(l.hora))}</p>
-    <div class="acoes">${['Autorizado','Em deslocamento','Entregue'].filter(s=>norm(s)!==norm(l.extra.status||'')).map(s=>`<button class="b" data-a="resp-st" data-i="${i}" data-st="${s}">${s==='Entregue'?'✅ ':s==='Em deslocamento'?'🚚 ':''}${s}</button>`).join('')}</div></div>`).join('')}</section>`}
+    <div class="acoes">${opcoesResp(l).filter(s=>norm(s)!==norm(l.extra.status||'')).map(s=>`<button class="b${s==='Cancelado'?' perigo':''}" data-a="resp-st" data-i="${i}" data-st="${s}">${/Entregue|Concluído/.test(s)?'✅ ':s==='Em deslocamento'?'🚚 ':s==='Cancelado'?'✕ ':''}${s}</button>`).join('')}</div></div>`).join('')}</section>`}
 let RESP_AB=[];
+// deslocamento de equipe termina em Concluído; ajuda, material e recurso, em Entregue; qualquer um pode ser Cancelado
+const opcoesResp=l=>/desloc/i.test((l.extra||{}).categoria||'')?['Autorizado','Em deslocamento','Concluído','Cancelado']:['Autorizado','Em deslocamento','Entregue','Cancelado'];
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a="resp-st"]');if(!b)return;const l=RESP_AB[+b.dataset.i];if(!l)return;
   const x={_id:l.id||undefined,tipo:'resposta',municipio:l.municipio,munTxt:l.municipio,hora:isoLocal(new Date()),semHora:false,valor:'',unidade:'',texto:l.texto||'',extra:Object.assign({},l.extra,{status:b.dataset.st}),_atualiza:{de:l.extra.status||'',quando:l.hora}};
   ED=null;ED4=null;ED2={itens:[x],ignoradas:0};render()});
@@ -1131,7 +1133,7 @@ const ROT_T={rio:'Rio',chuva:'Chuva',vento:'Rajada de vento',tempo:'Temperatura 
 const ICONE_T={rio:'🌊',chuva:'🌧️',vento:'💨',tempo:'🌡️',energia:'⚡',sisgeo:'📋',resposta:'🚚',imprensa:'📰'};
 const TIPOS_SISGEO=['Alagamento','Inundação','Enxurrada','Deslizamento','Queda de árvore','Desabamento ou destelhamento','Vias interditadas','Imóveis danificados ou interditados','Outros'];
 const CAT_RESP=['Ajuda humanitária','Deslocamento de equipe','Recurso financeiro','Material ou equipamento','Outro'];
-const ST_RESP=['Solicitado','Autorizado','Em deslocamento','Entregue'];
+const ST_RESP=['Solicitado','Autorizado','Em deslocamento','Entregue','Concluído','Cancelado'];
 const ehOrgao=()=>['CEMADEN','CGREE','CESTAD'].includes(S.cfg.perfil);
 const ehAdm=()=>S.cfg.perfil==='FESEDEC'||S.cfg.perfil==='ADMIN';
 const perfilNome=()=>{const p=S.cfg.perfil;if(!S.cfg.url||!S.cfg.token)return'';if(p==='REDEC'||(!p&&S.cfg.redec))return'REDEC '+S.cfg.redec+(REDECS[S.cfg.redec]?' – '+REDECS[S.cfg.redec][0]:'');
