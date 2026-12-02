@@ -439,9 +439,10 @@ function topo(){
 function telaColar(){
   const pf=S.cfg.perfil;
   $('main').innerHTML=`${!S.cfg.url||!S.cfg.token?`<div class="card alerta"><b>Falta ligar a planilha.</b> Sem isso os registros ficam só neste aparelho.<div class="acoes"><button class="b pri" data-a="config">⚙️ Configurar agora</button></div></div>`:''}
+  ${tiposMeus().includes('resposta')?'<div id="card-resp"></div>':''}
   ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':cardIAQ()+(ehOrgao()?'':cardSaidas())+cardIA()}
   <section class="card"><h2>Registros deste aparelho</h2><div id="lista"></div></section>`;
-  lista();
+  lista();if($('card-resp'))cardRespostas();
 }
 const icone=r=>r.tipo==='Informe'?'📨':'🚨';
 const dm=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
@@ -763,7 +764,7 @@ function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||
   if(nv(d.situacao_atual))L.push('SITUAÇÃO ATUAL: '+nv(d.situacao_atual));
   if(d.encerrada)L.push('STATUS: Encerrada');
   return L.join('\n')}
-const iaInfo=m=>`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
+const iaInfo=m=>(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
 const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(Boolean).slice(0,6),iaq:iaq||''});
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
@@ -800,12 +801,66 @@ const EVID={se:[/decret|emergenc|\bse\b\s*(nivel|i{1,2}\b|[12]\b|[,.;:!]|$|(em|f
 function travaEvidencia(d,texto,meta){const t=norm(texto);meta.descartes=meta.descartes||[];
   for(const o of [d,d&&d.mudou])if(o)for(const k in EVID){const v=o[k];if(v===null||v===undefined||v==='')continue;
     if(!EVID[k][0].test(t)){meta.descartes.push(EVID[k][1]+' = "'+v+'"');o[k]=null}}}
-function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')travaEvidencia(j.dados,item.texto,meta);
+async function cardRespostas(){const el=$('card-resp');if(!el)return;const L=await respostasAbertas();if(!$('card-resp'))return;RESP_AB=L;
+  if(!L.length){$('card-resp').innerHTML='';return}
+  $('card-resp').innerHTML=`<section class="card"><h2>🚚 Ajudas e respostas em andamento (${L.length})</h2><p class="dica">Toque para mudar a situação. Vai para a conferência antes de enviar.</p>${L.map((l,i)=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(l.municipio)}</b> · ${esc(l.extra.categoria||'')} · <span class="st fila">${esc(l.extra.status||'')}</span></p>
+    <p class="dica" style="margin:2px 0 6px">${esc(l.texto||'')}${l.extra.quantidade?' · '+esc(l.extra.quantidade):''} · desde ${esc(dmhm(l.hora))}</p>
+    <div class="acoes">${['Autorizado','Em deslocamento','Entregue'].filter(s=>norm(s)!==norm(l.extra.status||'')).map(s=>`<button class="b" data-a="resp-st" data-i="${i}" data-st="${s}">${s==='Entregue'?'✅ ':s==='Em deslocamento'?'🚚 ':''}${s}</button>`).join('')}</div></div>`).join('')}</section>`}
+let RESP_AB=[];
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a="resp-st"]');if(!b)return;const l=RESP_AB[+b.dataset.i];if(!l)return;
+  const x={_id:l.id,tipo:'resposta',municipio:l.municipio,munTxt:l.municipio,hora:isoLocal(new Date()),semHora:false,valor:'',unidade:'',texto:l.texto||'',extra:Object.assign({},l.extra,{status:b.dataset.st}),_atualiza:{de:l.extra.status||'',quando:l.hora}};
+  ED=null;ED4=null;ED2={itens:[x],ignoradas:0};render()});
+/* ---------- situação que continua entre dias ----------
+   Uma busca na planilha (a mesma leitura do painel, últimos 14 dias) serve para:
+   o último boletim de cada município e as respostas (ajuda humanitária…) ainda não entregues. */
+const DIAS_VIG=14;let CTX14={t:0,D:null};
+async function contexto14(){if(!S.cfg.url||!S.cfg.token||!navigator.onLine)return null;
+  if(CTX14.D&&Date.now()-CTX14.t<120000)return CTX14.D;
+  const d=new Date();d.setDate(d.getDate()-DIAS_VIG);const de=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  try{const r=await Promise.race([fetch(S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+'t='+encodeURIComponent(S.cfg.token)+'&de='+de+'&leve=1&_='+Date.now(),{cache:'no-store'}),new Promise((_,x)=>setTimeout(()=>x(new Error('tempo')),8000))]);
+    const j=await r.json();if(!j.ok)return null;CTX14={t:Date.now(),D:j};return j}catch(e){return null}}
+const limiteVig=()=>{const d=new Date();d.setDate(d.getDate()-DIAS_VIG);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+// último registro do município: deste aparelho ou da planilha, o mais recente
+async function anteriorDoMunicipio(mun){if(!mun)return null;const lim=limiteVig(),cands=[];
+  S.rs.filter(r=>norm(r.mun)===norm(mun)&&String(r.data)>=lim).forEach(r=>cands.push({q:r.data+' '+(r.hora||''),R:r}));
+  const D=await contexto14();
+  if(D){const porId=Object.fromEntries((D.missoes||[]).map(m=>[String(m.missao_id),m]));
+    (D.municipios||[]).filter(u=>norm(u.municipio)===norm(mun)).forEach(u=>{const m=porId[String(u.missao_id)];if(!m)return;const data=String(m.data).slice(0,10);if(data<lim)return;
+      cands.push({q:data+' '+String(m.hora_atualizacao||'').slice(0,5),remoto:{missao:m,municipios:[u],ocorrencias:(D.ocorrencias||[]).filter(o=>String(o.missao_id)===String(m.missao_id)),linha:[]}})})}
+  if(!cands.length)return null;cands.sort((a,b)=>a.q<b.q?1:-1);const c=cands[0];
+  try{return c.R||daPlanilha(c.remoto)}catch(e){return null}}
+// boletim novo: o que o texto não disse vem do último boletim do município (marcado na conferência)
+const TRAZ=[['desabrigados','desabrig','desabrigados'],['desalojados','desaloj','desalojados'],['afetados','afet','afetados'],['obitos','obitos','óbitos'],['feridos','feridos','feridos'],
+  ['desaparecidos','desaparec','desaparecidos'],['pontos_apoio','apoio','pontos de apoio'],['abrigos','abrigos','abrigos'],['se','se','SE'],['ajuda_humanitaria','ajuda','ajuda humanitária'],
+  ['cobrade','cobrade','COBRADE'],['evento','evento','evento'],['danos_materiais','danosMat','danos materiais'],['locais_afetados','locais','locais afetados']];
+function trazerAnterior(d,P,meta){if(!P)return;const itens=[];
+  for(const [kj,kr,rot] of TRAZ){const v=nv(P[kr]);if(v===''||(d[kj]!==null&&d[kj]!==undefined&&nv(d[kj])!==''))continue;
+    d[kj]=/^\d+$/.test(v)&&NUM_IA[kj]?+v:v;itens.push(rot+' '+v)}
+  // ocorrências ainda em aberto no boletim anterior
+  if(P.atend!=='Sim'&&(P.ocs||[]).length){const ja=(d.ocorrencias||[]).map(o=>norm(o.descricao).slice(0,25));let n=0;
+    d.ocorrencias=d.ocorrencias||[];(P.ocs||[]).forEach(o=>{const {c,txt}=ocCoord(o),t=tirarCoord(txt||o);if(ja.some(x=>x&&norm(t).includes(x.slice(0,15))))return;d.ocorrencias.push({descricao:t,lat:c?c[0]:null,lon:c?c[1]:null});n++});
+    if(n)itens.push(n+' ocorrência(s) em aberto')}
+  if(itens.length)meta.trazidos={quando:dm(P.data)+(P.hora?' às '+P.hora:''),itens}}
+// resposta lançada de novo (ex.: "os kits de Petrópolis foram entregues"): atualiza o item aberto, não cria outro
+const palavrasR=t=>new Set(norm(t).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>=4&&!/^(para|como|mais|ajuda|humanitaria|equipe|municipio)$/.test(w)));
+async function respostasAbertas(){const lim=limiteVig(),L=[];
+  S.ls.filter(l=>l.tipo==='resposta').forEach(l=>L.push({id:l.id,municipio:l.municipio,hora:l.hora,texto:l.texto,extra:l.extra||{},orgao:l.orgao}));
+  const D=await contexto14();if(D)(D.lancamentos||[]).filter(l=>l.tipo==='resposta').forEach(l=>{if(!L.some(x=>x.id===l.id))L.push({id:l.id,municipio:l.municipio,hora:l.hora,texto:l.texto||'',extra:l.extra||{},orgao:l.orgao})});
+  // por item vale o registro mais recente; fica aberto até entregue ou cancelado
+  const ult={};L.filter(l=>String(l.hora).slice(0,10)>=lim).forEach(l=>{if(!ult[l.id]||String(l.hora)>String(ult[l.id].hora))ult[l.id]=l});
+  return Object.values(ult).filter(l=>!/entreg|cancel|conclu/i.test(l.extra.status||'')).sort((a,b)=>String(b.hora).localeCompare(String(a.hora)))}
+async function ligarRespostas(itens){const abertas=await respostasAbertas();if(!abertas.length)return;
+  itens.filter(x=>x.tipo==='resposta'&&!x._id).forEach(x=>{const cat=norm((x.extra||{}).categoria||''),w=palavrasR(x.texto);
+    const c=abertas.filter(a=>norm(a.municipio)===norm(x.municipio)&&norm(a.extra.categoria||'')===cat&&[...palavrasR(a.texto)].some(p=>w.has(p)||[...w].some(q=>q.startsWith(p.slice(0,5))||p.startsWith(q.slice(0,5)))));
+    if(c.length!==1)return;const a=c[0];x._id=a.id;x._atualiza={de:a.extra.status||'',quando:a.hora};x.texto=a.texto||x.texto;
+    if(!nv(x.extra.quantidade)&&a.extra.quantidade)x.extra.quantidade=a.extra.quantidade})}
+async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')travaEvidencia(j.dados,item.texto,meta);
   if(item.modo==='orgao'){const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
-    ED=null;ED4=null;lerColadoApp(t);if(ED2){ED2._ia=meta;ED2._iaq=item.id;ED2._txt=item.texto;telaConfOrg()}return}
+    ED=null;ED4=null;lerColadoApp(t);if(ED2){ED2._ia=meta;ED2._iaq=item.id;ED2._txt=item.texto;await ligarRespostas(ED2.itens);if(ED2)telaConfOrg()}return}
   travaSE(j.dados,item.texto,meta);
   if(item.modo==='atualizacao'){if(!S.rs.find(x=>x.id===item.alvo)){toast('A saída desta atualização não está mais neste aparelho');return}
     aplicarAtualizacao(item.alvo,item.hora||agora(),blocoAtuIA(j.dados,item.hora||agora()),false,item.coord||'',meta);return}
+  if(item.modo==='novo'&&!j.dados._trazido){j.dados._trazido=1;const P=await anteriorDoMunicipio(munOficial(nv(j.dados.municipio)));trazerAnterior(j.dados,P,meta)}
   const falta=[];const t=textoNovoIA(j.dados,falta);meta.faltando.push(...falta.filter(f=>!meta.faltando.some(x=>norm(x).includes(norm(f)))));
   const R=camposIA(ler(t),j.dados);R._base=clone(R);ED=Object.assign(R,{_ia:meta,_iaq:item.id,_txt:item.texto});ED4=null;render()}
 // o JSON da IA manda nos campos: o que ela deixou em branco fica em branco (o leitor de texto não adivinha)
@@ -1247,7 +1302,7 @@ function telaConfOrg(){
     ${ED2._ia?iaInfo(ED2._ia):''}
     <div class="cab"><span class="tag">${esc(nomeOrgao())}</span><span class="dica">${it.length} item(ns) para conferir${it[0]?._id?' · corrige o que já foi enviado':''}</span></div>
     ${avisos.length?`<ul class="avisos">${avisos.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p class="okmsg">✓ Tudo identificado. Confira e envie.</p>'}
-    ${it.map((x,i)=>{const pode=meus.includes(x.tipo);return`<div class="lanc${pode?'':' off'}"><h3><span>${ICONE_T[x.tipo]||''} ${esc(ROT_T[x.tipo]||x.tipo)}${x.municipio?' · '+esc(x.municipio):x.extra&&x.extra.estado?' · Estado (todos)':''}${x.extra&&x.extra.distribuidora?' · '+esc(x.extra.distribuidora):''}</span><button data-a="tirar" data-i="${i}" aria-label="Tirar este item">✕ tirar</button></h3>
+    ${it.map((x,i)=>{const pode=meus.includes(x.tipo);return`<div class="lanc${pode?'':' off'}"><h3><span>${ICONE_T[x.tipo]||''} ${esc(ROT_T[x.tipo]||x.tipo)}${x._atualiza?' <small style="font-weight:400">↻ atualiza o item de '+esc(dmhm(x._atualiza.quando))+(x._atualiza.de?' ('+esc(x._atualiza.de)+')':'')+'</small>':''}${x.municipio?' · '+esc(x.municipio):x.extra&&x.extra.estado?' · Estado (todos)':''}${x.extra&&x.extra.distribuidora?' · '+esc(x.extra.distribuidora):''}</span><button data-a="tirar" data-i="${i}" aria-label="Tirar este item">✕ tirar</button></h3>
       ${x.tipo==='sisgeo'?(()=>{const op=opcoesMissao(x.municipio);return`<div class="campos" style="margin-bottom:9px"><label class="f">Vincular a uma saída ou informe da REDEC? (opcional)${op.length?`<select data-ci="${i}" data-ck="extra.missao_id"><option value="">Não vincular</option>${op.map(m=>`<option value="${esc(m.id)}" ${m.id===x.extra.missao_id?'selected':''}>${esc(rotMissao(m))}</option>`).join('')}</select>`:''}</label>${op.length?'':`<p class="dica f" style="margin:0">${MIS.t||MIS.erro?esc(MIS.erro||'Nenhuma mobilização ou informe de REDEC'+(x.municipio?' de '+x.municipio:'')+' nos últimos 20 dias. A ocorrência entra sem vínculo.'):'Buscando os registros das REDECs…'}</p>`}</div>`})():''}
       <div class="campos">${x.extra&&x.extra.estado?'<p class="f" style="margin:0"><b>Estado (todos)</b> · total da distribuidora</p>':`<label class="f">Município${selMun(`data-ci="${i}" data-ck="municipio"`,x.municipio)}</label>`}<label class="f">Data e hora da informação<input type="datetime-local" data-ci="${i}" data-ck="hora" value="${esc(inputLocal(new Date(x.hora)))}"></label>
       ${camposDe(x).map(([c,r,t,f])=>{const v=pegar(x,c);if(t.startsWith('sel:'))return`<label${f?' class="f"':''}>${esc(r)}<select data-ci="${i}" data-ck="${c}">${t.slice(4).split('|').map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
