@@ -914,13 +914,14 @@ function camposIA(R,d){R.ocs=(d.ocorrencias||[]).filter(o=>nv(o.descricao)).map(
 function guardarNaFila(item,e){item.estado='espera';item.erro=e.message||'';const i=S.iaq.findIndex(q=>q.id===item.id);if(i<0)S.iaq.push(item);salvar()}
 async function estruturar(item,btn){
   if(IA_OCUP){toast('A IA já está trabalhando em um texto. Aguarde.');return}
-  IA_OCUP=true;const rot=btn?btn.innerHTML:'';if(btn){btn.disabled=true;btn.innerHTML='<span class="giro"></span> Estruturando…'}
+  IA_OCUP=true;const rot=btn?btn.innerHTML:'',t0=Date.now();if(btn){btn.disabled=true;btn.innerHTML='<span class="giro"></span> Estruturando…'}
+  const relogio=btn?setInterval(()=>{if(!btn.isConnected){clearInterval(relogio);return}const s=Math.round((Date.now()-t0)/1000);if(s>=8)btn.innerHTML='<span class="giro"></span> Estruturando… '+s+' s'+(s>=20?' (no máximo 50 s; depois o texto fica guardado)':'')},1000):0;
   try{const r=item.alvo?S.rs.find(x=>x.id===item.alvo):null;
     const j=await chamarIA(item.modo,item.texto,ctxIA(r,item.modo==='atualizacao'?item.hora:''),toast);
     item.estado='pronto';item.res=j;item.erro='';
     if(item.modo==='novo'){S.rascIA='';}
-    if(!S.iaq.some(q=>q.id===item.id))S.iaq.push(item);salvar();IA_OCUP=false;conferirIA(item,j)}
-  catch(e){IA_OCUP=false;if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=rot}
+    if(!S.iaq.some(q=>q.id===item.id))S.iaq.push(item);salvar();IA_OCUP=false;clearInterval(relogio);await conferirIA(item,j)}
+  catch(e){IA_OCUP=false;clearInterval(relogio);if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=rot}
     if(['rede','limite','ia'].includes(e.codigo)){guardarNaFila(item,e);if(item.modo==='novo'){S.rascIA='';salvar()}ED4=null;render();
       folha(`<h2>${e.codigo==='rede'?'📵 Sem sinal agora':'⏳ A IA não respondeu agora'}</h2><p>${esc(ponto(e.message||''))}</p><p>O texto ficou guardado neste aparelho, no cartão <b>📝 Textos aguardando a IA</b>. Assim que der, o app estrutura sozinho e avisa para você conferir.</p><p class="dica">Se precisar enviar já, use <b>Enviar como texto livre</b> no cartão: vai para a conferência sem a IA.</p><div class="acoes"><button class="b pri" data-a="fechar">Entendi</button></div>`)}
     else toast(e.message||'Não foi possível usar a IA')}}
