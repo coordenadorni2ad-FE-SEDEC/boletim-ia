@@ -808,7 +808,7 @@ async function cardRespostas(){const el=$('card-resp');if(!el)return;const L=awa
     <div class="acoes">${['Autorizado','Em deslocamento','Entregue'].filter(s=>norm(s)!==norm(l.extra.status||'')).map(s=>`<button class="b" data-a="resp-st" data-i="${i}" data-st="${s}">${s==='Entregue'?'✅ ':s==='Em deslocamento'?'🚚 ':''}${s}</button>`).join('')}</div></div>`).join('')}</section>`}
 let RESP_AB=[];
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a="resp-st"]');if(!b)return;const l=RESP_AB[+b.dataset.i];if(!l)return;
-  const x={_id:l.id,tipo:'resposta',municipio:l.municipio,munTxt:l.municipio,hora:isoLocal(new Date()),semHora:false,valor:'',unidade:'',texto:l.texto||'',extra:Object.assign({},l.extra,{status:b.dataset.st}),_atualiza:{de:l.extra.status||'',quando:l.hora}};
+  const x={_id:l.id||undefined,tipo:'resposta',municipio:l.municipio,munTxt:l.municipio,hora:isoLocal(new Date()),semHora:false,valor:'',unidade:'',texto:l.texto||'',extra:Object.assign({},l.extra,{status:b.dataset.st}),_atualiza:{de:l.extra.status||'',quando:l.hora}};
   ED=null;ED4=null;ED2={itens:[x],ignoradas:0};render()});
 /* ---------- situação que continua entre dias ----------
    Uma busca na planilha (a mesma leitura do painel, últimos 14 dias) serve para:
@@ -843,16 +843,22 @@ function trazerAnterior(d,P,meta){if(!P)return;const itens=[];
   if(itens.length)meta.trazidos={quando:dm(P.data)+(P.hora?' às '+P.hora:''),itens}}
 // resposta lançada de novo (ex.: "os kits de Petrópolis foram entregues"): atualiza o item aberto, não cria outro
 const palavrasR=t=>new Set(norm(t).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>=4&&!/^(para|como|mais|ajuda|humanitaria|equipe|municipio)$/.test(w)));
-async function respostasAbertas(){const lim=limiteVig(),L=[];
-  S.ls.filter(l=>l.tipo==='resposta').forEach(l=>L.push({id:l.id,municipio:l.municipio,hora:l.hora,texto:l.texto,extra:l.extra||{},orgao:l.orgao}));
-  const D=await contexto14();if(D)(D.lancamentos||[]).filter(l=>l.tipo==='resposta').forEach(l=>{if(!L.some(x=>x.id===l.id))L.push({id:l.id,municipio:l.municipio,hora:l.hora,texto:l.texto||'',extra:l.extra||{},orgao:l.orgao})});
-  // por item vale o registro mais recente; fica aberto até entregue ou cancelado
-  const ult={};L.filter(l=>String(l.hora).slice(0,10)>=lim).forEach(l=>{if(!ult[l.id]||String(l.hora)>String(ult[l.id].hora))ult[l.id]=l});
-  return Object.values(ult).filter(l=>!/entreg|cancel|conclu/i.test(l.extra.status||'')).sort((a,b)=>String(b.hora).localeCompare(String(a.hora)))}
+const tempo=v=>{const t=Date.parse(v);return isFinite(t)?t:0};
+const idDe=l=>String(l.id||l.lanc_id||l.lancamento_id||l.id_lancamento||'');
+// mesma ajuda = mesmo município, mesma categoria e mesma descrição (a regra do painel)
+const chaveResp=l=>norm(l.municipio)+'|'+norm((l.extra||{}).categoria||'')+'|'+norm(l.texto||'').replace(/[^a-z0-9]+/g,' ').trim();
+async function respostasAbertas(){const lim=Date.now()-DIAS_VIG*864e5,L=[];
+  S.ls.filter(l=>l.tipo==='resposta').forEach(l=>L.push({id:l.id,municipio:l.municipio,hora:l.hora,texto:l.texto,extra:l.extra||{},orgao:l.orgao,_t:tempo(l.hora),_pend:l.rev>(l.srev||0)}));
+  const D=await contexto14();if(D)(D.lancamentos||[]).filter(l=>l.tipo==='resposta').forEach(l=>L.push({id:idDe(l),municipio:l.municipio,hora:l.hora||l.recebido_em,texto:l.texto||'',extra:l.extra||{},orgao:l.orgao,_t:tempo(l.hora||l.recebido_em)}));
+  // por ajuda vale o registro mais recente; empate: a cópia ainda não enviada, depois a que fecha (entregue)
+  const fecha=l=>/entreg|cancel|conclu/i.test(l.extra.status||'');
+  const melhor=(a,b)=>a._t!==b._t?(a._t>b._t?a:b):a._pend!==b._pend?(a._pend?a:b):(fecha(a)?a:b);
+  const ult={},ids={};L.filter(l=>l._t>=lim).forEach(l=>{const k=chaveResp(l);(ids[k]??=new Set()).add(l.id);ult[k]=ult[k]?melhor(ult[k],l):l});
+  return Object.entries(ult).filter(([,l])=>!fecha(l)).map(([k,l])=>Object.assign({},l,{id:l.id||[...ids[k]].find(Boolean)||''})).sort((a,b)=>b._t-a._t)}
 async function ligarRespostas(itens){const abertas=await respostasAbertas();if(!abertas.length)return;
   itens.filter(x=>x.tipo==='resposta'&&!x._id).forEach(x=>{const cat=norm((x.extra||{}).categoria||''),w=palavrasR(x.texto);
     const c=abertas.filter(a=>norm(a.municipio)===norm(x.municipio)&&norm(a.extra.categoria||'')===cat&&[...palavrasR(a.texto)].some(p=>w.has(p)||[...w].some(q=>q.startsWith(p.slice(0,5))||p.startsWith(q.slice(0,5)))));
-    if(c.length!==1)return;const a=c[0];x._id=a.id;x._atualiza={de:a.extra.status||'',quando:a.hora};x.texto=a.texto||x.texto;
+    if(c.length!==1)return;const a=c[0];x._id=a.id||undefined;x._atualiza={de:a.extra.status||'',quando:a.hora};x.texto=a.texto||x.texto;
     if(!nv(x.extra.quantidade)&&a.extra.quantidade)x.extra.quantidade=a.extra.quantidade})}
 async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')travaEvidencia(j.dados,item.texto,meta);
   if(item.modo==='orgao'){const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
@@ -1323,6 +1329,7 @@ function enviarOrg(){
   const meus=tiposMeus(),sel=ED2.itens.filter(x=>meus.includes(x.tipo));
   if(!sel.length){toast('Nada que o seu código possa enviar');return}
   if(ED2._iaq)S.iaq=S.iaq.filter(q=>q.id!==ED2._iaq);
+  CTX14={t:0,D:null};
   if(sel.some(x=>!x.municipio&&!(x.extra&&x.extra.estado))){toast('Escolha o município de todos os itens');return}
   sel.forEach(x=>{
     if(x.tipo==='tempo')x.valor=x.extra.tmax??'';
