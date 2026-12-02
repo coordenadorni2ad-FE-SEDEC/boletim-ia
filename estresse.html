@@ -44,6 +44,7 @@ svg text{fill:var(--texto3);font-size:11px}
     <label>Atualizações por equipe<input name="atus" type="number" min="0" max="20" value="9"></label>
     <label>Duração do dia simulado (min)<input name="dur" type="number" min="3" max="720" value="60"></label>
     <label>Pico: registros novos em (min)<input name="pico" type="number" min="1" max="30" value="3"></label>
+    <label>Lançamentos dos órgãos (CEMADEN-RJ e CESTAD)<input name="orgaos" type="number" min="0" max="100" value="20"></label>
   </form>
   <p class="dica" id="plano" style="margin-top:8px"></p>
   <div class="acoes"><button class="b pri" id="ir">▶ Iniciar teste</button><button class="b" id="parar" disabled>■ Parar</button><button class="b" id="csv" disabled>⬇ Baixar CSV</button><button class="b" id="copiar" disabled>📋 Copiar resumo</button></div>
@@ -85,6 +86,12 @@ const ATUS=[
  (e)=>`${hm(e.h)} chuva diminuiu, equipe apoiando interdição preventiva de 6 imóveis no ${e.bai}.`,
  (e)=>`${hm(e.h)} retorno da equipe à base da redec. missão encerrada.`
 ];
+const ORGS=[
+ ()=>`Rio ${pick(['Paraíba do Sul','Muriaé','Pomba','Piabanha','Bengalas'])} em ${pick(MUN)[0]} ${(1+Math.random()*4).toFixed(2).replace('.',',')} m às ${hm(8*60+Math.floor(Math.random()*600))} (INEA), cota de alerta ${(3+Math.random()).toFixed(2).replace('.',',')} m. Chuva de ${Math.floor(Math.random()*40)} mm na última hora em ${pick(MUN)[0]}.`,
+ ()=>`Estação ${pick(MUN)[0]}: ${Math.floor(Math.random()*400)+100} cm, subindo. Acumulado 24h ${Math.floor(Math.random()*120)} mm, rajada ${Math.floor(Math.random()*70)} km/h.`,
+ ()=>`Autorizados ${pick(['100','200','300'])} kits de ajuda humanitária e ${pick(['50','150'])} colchões para ${pick(MUN)[0]}, saem ${hm(9*60+Math.floor(Math.random()*480))}.`,
+ ()=>`Equipe do GSE em deslocamento para ${pick(MUN)[0]}. Ocorrência SISGEO C2026${String(Math.floor(Math.random()*1e7)).padStart(7,'0')}: ${pick(['deslizamento','alagamento','queda de árvore'])} na rua ${pick(['A','B','Projetada'])}, sem vítimas.`
+];
 const coordAl=()=>(-22-Math.random()*0.9).toFixed(5)+', '+(-42.2-Math.random()*2.2).toFixed(5);
 // ----- plano: pico de registros novos no início + atualizações espalhadas -----
 function plano(){const q=+F.equipes.value||15,a=+F.atus.value||0,dur=(+F.dur.value||60)*60000,pico=(+F.pico.value||3)*60000,L=[];
@@ -93,9 +100,10 @@ function plano(){const q=+F.equipes.value||15,a=+F.atus.value||0,dur=(+F.dur.val
     const passos=Array.from({length:a},()=>pico+Math.random()*(dur-pico)).sort((x,y)=>x-y);
     passos.forEach((em,k)=>{e.h+=20+Math.floor(Math.random()*50);e.coord=coordAl();const f=k===a-1?ATUS[ATUS.length-1]:pick(ATUS.slice(0,-1));
       L.push({eq:t+1,modo:'atualizacao',em,texto:f(e),ctx:{saida:{municipio:mun,vtr:e.vtr,data:'',ultimo:''}}})})}
+  const no=+F.orgaos.value||0;for(let k=0;k<no;k++)L.push({eq:'órgão',modo:'orgao',em:Math.random()*dur,texto:pick(ORGS)(),ctx:{}});
   return L.sort((x,y)=>x.em-y.em)}
-function mostraPlano(){const q=+F.equipes.value||15,a=+F.atus.value||0,n=q*(1+a),d=+F.dur.value||60;
-  $('plano').textContent=`${n} chamadas: ${q} registros novos nos primeiros ${F.pico.value} min (pico) e ${q*a} atualizações espalhadas em ${d} min. Estimativa: ${Math.round(n*1.8)} mil tokens (≈1,8 mil por chamada). ${d<300?'O dia está comprimido: a pressão por minuto fica maior que num dia real, então o teste é mais duro que a realidade.':''}`}
+function mostraPlano(){const q=+F.equipes.value||15,a=+F.atus.value||0,no=+F.orgaos.value||0,n=q*(1+a)+no,d=+F.dur.value||60;
+  $('plano').textContent=`${n} chamadas: ${q} registros novos nos primeiros ${F.pico.value} min (pico) e ${q*a} atualizações${no?' e '+no+' lançamentos dos órgãos':''} espalhados em ${d} min. Estimativa: ${Math.round(n*1.8)} mil tokens (≈1,8 mil por chamada). ${d<300?'O dia está comprimido: a pressão por minuto fica maior que num dia real, então o teste é mais duro que a realidade.':''}`}
 F.addEventListener('input',mostraPlano);mostraPlano();
 // ----- execução -----
 let R=[],parar=false,t0=0,total=0;
@@ -126,12 +134,12 @@ function desenha(){const n=nums();
   const fe=R.filter(c=>c.ms!==undefined),dur=Math.max(1,...R.map(c=>c.em))||1,mx=Math.max(10000,...fe.map(c=>c.ms));
   $('graf').innerHTML=`<line x1="40" y1="150" x2="990" y2="150" stroke="currentColor" opacity=".2"/><text x="4" y="14">${s1(mx)} s</text><text x="4" y="150">0</text><text x="40" y="166">início</text><text x="950" y="166">fim</text>`+
     fe.map(c=>`<circle cx="${40+950*c.em/dur}" cy="${150-140*c.ms/mx}" r="4" fill="${c.res!=='ok'?'#b91c1c':c.reserva?'#e8590c':'#5b3cc4'}"><title>#${c.i} ${c.modo} · ${s1(c.ms)} s · ${c.modelo||c.res}</title></circle>`).join('');
-  $('tb').innerHTML=R.filter(c=>c.res!=='⏳').slice(-400).reverse().map(c=>`<tr><td>${c.i}</td><td>${s1(c.em)} s</td><td>${c.eq}</td><td>${c.modo==='novo'?'novo':'atualização'}</td><td class="${c.res==='ok'?'ok':/aguard|…/.test(c.res)?'av':'err'}" title="${(c.erro||'').replace(/"/g,'')}">${c.res}</td><td>${c.ms!==undefined?s1(c.ms):''}</td><td>${c.tent||''}</td><td>${(c.modelo||'').split('/').pop()}${c.reserva?' (reserva)':''}</td><td>${c.tokens||''}</td></tr>`).join('')}
+  $('tb').innerHTML=R.filter(c=>c.res!=='⏳').slice(-400).reverse().map(c=>`<tr><td>${c.i}</td><td>${s1(c.em)} s</td><td>${c.eq}</td><td>${c.modo==='novo'?'novo':c.modo==='orgao'?'órgão':'atualização'}</td><td class="${c.res==='ok'?'ok':/aguard|…/.test(c.res)?'av':'err'}" title="${(c.erro||'').replace(/"/g,'')}">${c.res}</td><td>${c.ms!==undefined?s1(c.ms):''}</td><td>${c.tent||''}</td><td>${(c.modelo||'').split('/').pop()}${c.reserva?' (reserva)':''}</td><td>${c.tokens||''}</td></tr>`).join('')}
 async function resumo(){const n=nums();let st=null;
   try{const r=await fetch(F.url.value.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({acao:'ia_status',token:F.token.value.trim()})});st=await r.json()}catch(_){}
   const mins=(performance.now()-t0)/60000,med=n.ok?Math.round(n.tok/n.ok):0;
   const txt=[`TESTE DE ESTRESSE – Boletim de Campo com IA integrada (piloto)`,`Data: ${new Date().toLocaleString('pt-BR')}`,
-    `Cenário: ${F.equipes.value} equipes × (1 registro novo + ${F.atus.value} atualizações) = ${total} chamadas em ${mins.toFixed(0)} min; pico de ${F.equipes.value} registros novos em ${F.pico.value} min.`,'',
+    `Cenário: ${F.equipes.value} equipes × (1 registro novo + ${F.atus.value} atualizações)${+F.orgaos.value?' + '+F.orgaos.value+' lançamentos dos órgãos (CEMADEN-RJ e CESTAD)':''} = ${total} chamadas em ${mins.toFixed(0)} min; pico de ${F.equipes.value} registros novos em ${F.pico.value} min.`,'',
     `Estruturadas pela IA: ${n.ok} de ${n.fe} (${n.fe?Math.round(100*n.ok/n.fe):0}%).`,
     `Tempo de resposta (o que o agente espera): mediana ${s1(n.p50)} s · 95% em até ${s1(n.p95)} s · máximo ${s1(n.max)} s.`,
     `Modelo reserva usado em ${n.res} chamada(s); ${n.ret} chamada(s) esperaram o limite por minuto e foram repetidas.`,

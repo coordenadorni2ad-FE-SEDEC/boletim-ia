@@ -94,6 +94,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 "IBM Plex Mono",
 .iainfo{font-size:12.5px;color:var(--texto3);margin:6px 0 0}
 .giro{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:giro .8s linear infinite}
 @keyframes giro{to{transform:rotate(360deg)}}
+.seletor{flex-wrap:nowrap}.seletor .b{flex:1;min-height:40px;padding:0 8px;font-size:14px}
+.b[aria-pressed=true]{border-color:#5b3cc4;background:light-dark(#efeaff,#2a2246)}
 .avisos li.ia{background:light-dark(#efeaff,#2a2246)}
 @media(max-width:380px){.campos{grid-template-columns:1fr}}
 
@@ -435,21 +437,9 @@ function topo(){
   e.textContent=ocupado?'⟳ enviando':!S.cfg.url?'sem planilha':p?'⏳ '+p+' na fila':'✓ planilha';
 }
 function telaColar(){
+  const pf=S.cfg.perfil;
   $('main').innerHTML=`${!S.cfg.url||!S.cfg.token?`<div class="card alerta"><b>Falta ligar a planilha.</b> Sem isso os registros ficam só neste aparelho.<div class="acoes"><button class="b pri" data-a="config">⚙️ Configurar agora</button></div></div>`:''}
-  ${ehOrgao()||S.cfg.perfil==='PAINEL'?'':cardIAQ()+cardSaidas()+cardIA()}
-  <section class="card">
-    ${ehOrgao()?`<h1>Colar dados <span class="perfil">${esc(nomeOrgao())}</span></h1>
-    <p class="dica">Monte os dados na sua IA com o prompt do ${esc(nomeOrgao())} (menu ☰) e cole aqui a resposta inteira. Pode ter vários municípios de uma vez.${S.cfg.perfil==='CGREE'?' A planilha de interrupções da CGREE também pode ser colada direto aqui (copie as linhas com o cabeçalho), sem passar pela IA.':''}</p>`
-    :S.cfg.perfil==='FESEDEC'||S.cfg.perfil==='ADMIN'?`<h1>Colar boletim ou dados <span class="perfil">${esc(nomeOrgao())}</span></h1>
-    <p class="dica">Cole o boletim de uma REDEC (mobilização ou informe) ou a resposta de um dos prompts dos órgãos (SISGEO, deslocamentos, ajuda humanitária, rio, chuva, energia). O app reconhece qual é.</p>`
-    :`<h2>Já tem o boletim pronto?</h2>
-    <p class="dica">Se o boletim já veio montado (de outra REDEC ou do prompt antigo, com o bloco #DADOS), cole aqui. Não passa pela IA.</p>`}
-    ${ehOrgao()?'':`<p class="dica">Para avisar que as ocorrências de um município já foram atendidas, basta escrever aqui, por exemplo: <i>todas as ocorrências de Barra Mansa do dia 27/11 foram atendidas</i>.</p>`}
-    <textarea id="colar" class="colar" placeholder="${ehOrgao()?'Cole aqui a resposta da IA…':'Cole aqui o boletim ou o informe…'}" aria-label="Texto colado"></textarea>
-    <div class="acoes"><button class="b" data-a="colar-clip">📋 Colar</button><button class="b pri grande" data-a="ler">Ler e conferir →</button></div>
-    ${S.cfg.perfil==='CGREE'||ehAdm()?`<div class="acoes"><label class="b" style="cursor:pointer">📎 Abrir arquivo (CSV ou Excel)<input type="file" id="arq-csv" accept=".csv,.tsv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf" hidden></label><span class="dica" style="align-self:center;margin:0">planilha de interrupções da CGREE</span></div>`:''}
-    <div class="acoes"><button class="b" data-a="imprensa">🔗 Enviar link de imprensa ou rede social</button></div>
-  </section>
+  ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':cardIAQ()+(ehOrgao()?'':cardSaidas())+cardIA()}
   <section class="card"><h2>Registros deste aparelho</h2><div id="lista"></div></section>`;
   lista();
 }
@@ -490,7 +480,7 @@ function telaConferir(){
   $('main').innerHTML=`<section class="card">
     <div class="cab"><span class="tag">${icone(ED)} ${ED.tipo}</span><span class="dica">${cabTx}</span></div>
     ${outra?`<ul class="avisos"><li>🚨 A ${esc(outra.vtr)} ainda está com a saída de <b>${esc(outra.mun)}</b> ativa. Se a equipe já saiu de lá, encerre aquela saída no cartão verde depois de enviar.</li></ul>`:''}
-    ${ED._ia?`<p class="iainfo">✨ Campos preenchidos pela IA${ED._ia.modelo?' ('+esc(ED._ia.modelo.split('/').pop())+(ED._ia.reserva?', modelo reserva':'')+', '+(ED._ia.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${ED._ia.faltando.length?`<ul class="avisos">${ED._ia.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`:''}
+    ${ED._ia?iaInfo(ED._ia):''}
     ${ED._mud?`<div class="okmsg">➕ Nesta atualização:<ul style="margin:4px 0 0;font-weight:400">${ED._mud.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:av.length?`<ul class="avisos">${av.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p class="okmsg">✓ Tudo identificado. Confira e envie.</p>'}
     <div class="campos">${CAMPOS_ED.map(campo).join('')}</div>
     ${ED.linha.length?`<details><summary>Linha do tempo (${ED.linha.length} registros)</summary><ol class="lt">${ED.linha.map(l=>`<li><b>${esc(l.hora)}</b> ${esc(l.texto)}</li>`).join('')}</ol></details>`:''}
@@ -773,12 +763,31 @@ function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||
   if(nv(d.situacao_atual))L.push('SITUAÇÃO ATUAL: '+nv(d.situacao_atual));
   if(d.encerrada)L.push('STATUS: Encerrada');
   return L.join('\n')}
+const iaInfo=m=>`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length?`<ul class="avisos">${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
 const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(Boolean).slice(0,6),iaq:iaq||''});
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
 function travaSE(d,texto,meta){const t=norm(texto),disse=/nivel\s*(i{1,2}|1|2|um|dois)\b|\bse\s*(i{1,2}|1|2)\b/.test(t);
   for(const o of [d,d&&d.mudou])if(o&&/n[ií]vel/i.test(nv(o.se))&&!disse){o.se='Sim';meta.faltando.unshift('nível da SE (a IA sugeriu um nível que o texto não diz)')}}
-function conferirIA(item,j){const meta=metaIA(j,item.id);travaSE(j.dados,item.texto,meta);
+const nIA=v=>v===null||v===undefined||v===''?'Não informado':String(v);
+function textoOrgaoIA(d){const L=['#DADOS'];
+  for(const x of (d.itens||[])){const cab=['MUNICÍPIO: '+nIA(x.municipio),'DATA: '+(nv(x.data)||dataBR(hoje()))];if(nv(x.hora))cab.push('HORA: '+nv(x.hora));
+    const obs='OBSERVAÇÃO: '+nIA(x.observacao);
+    if(x.tipo==='rio')L.push(...cab,'RIO: '+nIA(x.rio),'ESTAÇÃO: '+nIA(x.estacao),'CÓDIGO DA ESTAÇÃO: '+nIA(x.codigo_estacao),'FONTE: '+nIA(x.fonte),'NÍVEL (m): '+nIA(x.nivel_m),
+      'COTA DE ATENÇÃO (m): '+nIA(x.cota_atencao_m),'COTA DE ALERTA (m): '+nIA(x.cota_alerta_m),'COTA DE ALERTA MÁXIMO (m): '+nIA(x.cota_alerta_maximo_m),
+      'COTA DE TRANSBORDAMENTO OU INUNDAÇÃO (m): '+nIA(x.cota_transbordamento_m),'COTA DE INUNDAÇÃO SEVERA (m): '+nIA(x.cota_inundacao_severa_m),obs,'');
+    else if(x.tipo==='meteorologia')L.push(...cab,'ESTAÇÃO: '+nIA(x.estacao),'CHUVA NA ÚLTIMA HORA (mm): '+nIA(x.chuva_1h_mm),'CHUVA ACUMULADA EM 24 H (mm): '+nIA(x.chuva_24h_mm),
+      'RAJADA MÁXIMA DE VENTO (km/h): '+nIA(x.rajada_kmh),'TEMPERATURA MÁXIMA (°C): '+nIA(x.temperatura_max_c),'UMIDADE RELATIVA MÍNIMA (%): '+nIA(x.umidade_min_pct),obs,'');
+    else if(x.tipo==='resposta')L.push(...cab,'RESPOSTA: '+[x.categoria||'Outro',x.situacao||'Solicitado',nv(x.descricao)||'[confirmar]',nv(x.quantidade)].filter(Boolean).join('; '),obs,'');
+    else if(x.tipo==='sisgeo')L.push(...cab,'Nº DO EVENTO SISGEO: '+nIA(x.evento),'Nº DA OCORRÊNCIA SISGEO: '+nIA(x.ocorrencia),'TIPO: '+nIA(x.classe),'SUBTIPO: '+nIA(x.subtipo),'ENDEREÇO: '+nIA(x.endereco),
+      'COORDENADAS: '+(temCoord(x)?fmtCoord([x.lat,x.lon]):'Não informado'),'SITUAÇÃO: '+nIA(x.situacao),'VÍTIMAS: '+nIA(x.vitimas),obs,'');
+    else if(x.tipo==='energia')L.push(...cab,'DISTRIBUIDORA: '+nIA(x.distribuidora),'UNIDADES CONSUMIDORAS SEM ENERGIA: '+nIA(x.ucs_sem_energia),'PERCENTUAL DAS UCs DO MUNICÍPIO: '+nIA(x.percentual_ucs),
+      'PREVISÃO DE RESTABELECIMENTO: '+nIA(x.previsao),obs,'')}
+  return L.join('\n')}
+function conferirIA(item,j){const meta=metaIA(j,item.id);
+  if(item.modo==='orgao'){const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
+    ED=null;ED4=null;lerColadoApp(t);if(ED2){ED2._ia=meta;ED2._iaq=item.id;ED2._txt=item.texto;telaConfOrg()}return}
+  travaSE(j.dados,item.texto,meta);
   if(item.modo==='atualizacao'){if(!S.rs.find(x=>x.id===item.alvo)){toast('A saída desta atualização não está mais neste aparelho');return}
     aplicarAtualizacao(item.alvo,item.hora||agora(),blocoAtuIA(j.dados,item.hora||agora()),false,item.coord||'',meta);return}
   const falta=[];const t=textoNovoIA(j.dados,falta);meta.faltando.push(...falta.filter(f=>!meta.faltando.some(x=>norm(x).includes(norm(f)))));
@@ -813,16 +822,28 @@ async function processarFila(){if(IA_OCUP||!navigator.onLine||!S.cfg.url||!S.cfg
     catch(e){q.erro=e.message||'';if(!['rede','limite','ia'].includes(e.codigo))q.estado='erro';if(e.codigo==='limite'||e.codigo==='rede')break}}
   IA_OCUP=false;salvar();if(!ED&&!ED2&&!ED3&&!ED4&&!ED5)render();if(prontos)toast('✨ '+prontos+' texto(s) estruturado(s): confira e envie')}
 addEventListener('online',()=>setTimeout(processarFila,1500));setInterval(processarFila,60000);
-const modoTxt=q=>q.modo==='atualizacao'?'Atualização de '+(S.rs.find(r=>r.id===q.alvo)?.mun||'saída'):'Novo registro';
+const modoTxt=q=>q.modo==='orgao'?'Dados de '+nomeOrgao():q.modo==='atualizacao'?'Atualização de '+(S.rs.find(r=>r.id===q.alvo)?.mun||'saída'):'Novo registro';
+// já vem pronto: bloco #DADOS ou #ATUALIZAÇÃO, boletim de REDEC, tabela da CGREE ou do SISGEO, aviso de ocorrências atendidas
+const jaEstruturado=t=>/^W*#s*(dados|atualiza)/im.test(t)||ehBoletim(t)||!!lerTabelaEnergia(t)||!!lerTabelaSisgeo(t)||(!ehOrgao()&&ehAtender(t));
 function cardIAQ(){if(!S.iaq.length)return'';
   return`<section class="card iaq"><h2>📝 Textos aguardando a IA ou a conferência (${S.iaq.length})</h2>${S.iaq.map(q=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(modoTxt(q))}</b> · ${esc(new Date(q.em).toTimeString().slice(0,5))} · <span class="st ${q.estado==='pronto'?'ok':q.estado==='erro'?'err':'fila'}">${q.estado==='pronto'?'✓ estruturado':q.estado==='erro'?'⚠️ recusado':'⏳ aguardando'}</span></p>
     <p class="dica" style="margin:2px 0 6px">${esc(q.texto.length>140?q.texto.slice(0,140)+'…':q.texto)}${q.erro&&q.estado!=='pronto'?'<br><i>'+esc(q.erro)+'</i>':''}</p>
-    <div class="acoes">${q.estado==='pronto'?`<button class="b ia" data-a="iaq-conf" data-id="${q.id}">✨ Conferir</button>`:`<button class="b ia" data-a="iaq-ir" data-id="${q.id}">✨ Estruturar agora</button>`}<button class="b" data-a="iaq-livre" data-id="${q.id}">Enviar como texto livre</button><button class="b perigo" data-a="iaq-apagar" data-id="${q.id}">🗑️</button></div></div>`).join('')}</section>`}
-function cardIA(){return`<section class="card"><h1>✨ Novo registro</h1>
-  <p class="dica">Escreva, dite ou cole o que aconteceu, do seu jeito. Ex.: <i>13h20 saímos da base na VTR ABT-12 com CAP BM Silva e SGT BM Souza para Barra Mansa, Vila Nova. 14h05 chegamos: deslizamento na Rua A, 3 casas interditadas, 12 desalojados.</i> A IA preenche os campos e você confere antes de enviar.</p>
-  <textarea id="ia-texto" class="colar" style="min-height:24vh" placeholder="O que aconteceu…" aria-label="O que aconteceu">${esc(S.rascIA||'')}</textarea>
+    <div class="acoes">${q.estado==='pronto'?`<button class="b ia" data-a="iaq-conf" data-id="${q.id}">✨ Conferir</button>`:`<button class="b ia" data-a="iaq-ir" data-id="${q.id}">✨ Estruturar agora</button>`}${q.modo==='orgao'?'':`<button class="b" data-a="iaq-livre" data-id="${q.id}">Enviar como texto livre</button>`}<button class="b perigo" data-a="iaq-apagar" data-id="${q.id}">🗑️</button></div></div>`).join('')}</section>`}
+// exemplos do que cada perfil escreve
+const EX_IA={REDEC:'13h20 saímos da base na VTR ABT-12 com CAP BM Silva e SGT BM Souza para Barra Mansa, Vila Nova. 14h05 chegamos: deslizamento na Rua A, 3 casas interditadas, 12 desalojados.',
+  CEMADEN:'Rio Paraíba do Sul em Barra Mansa 4,12 m às 14h15 (INEA), alerta 3,80 m, transbordamento 4,50 m. Chuva em Resende 32 mm na última hora, 96 mm em 24 h.',
+  CESTAD:'Autorizados 200 kits de ajuda humanitária para Petrópolis, saem 15h. Ocorrência SISGEO C20260012345: deslizamento na Rua Teresa, sem vítimas.',
+  CGREE:'Light: 12.300 UCs sem energia em Duque de Caxias (4%), previsão de restabelecimento 20h, bairros Pilar e Saracuruna.'};
+const modoIA=()=>ehOrgao()?'orgao':ehAdm()&&S.iaTipoAdm==='orgao'?'orgao':'novo';
+function cardIA(){const pf=S.cfg.perfil,org=ehOrgao(),adm=ehAdm(),m=modoIA();
+  const ex=org?EX_IA[pf]||'':m==='orgao'?EX_IA.CEMADEN+' '+EX_IA.CESTAD:EX_IA.REDEC;
+  return`<section class="card"><h1>✨ ${org?'Novo lançamento':'Novo registro'}${org||adm?' <span class="perfil">'+esc(nomeOrgao())+'</span>':''}</h1>
+  ${adm?`<div class="acoes seletor" role="group" aria-label="O que é este texto" style="margin:4px 0 8px"><button class="b" data-a="ia-tipo" data-v="novo" aria-pressed="${m==='novo'}">🚨 Boletim de REDEC</button><button class="b" data-a="ia-tipo" data-v="orgao" aria-pressed="${m==='orgao'}">📈 Dados de órgão</button></div>`:''}
+  <p class="dica">Escreva, dite ou cole do seu jeito${m==='orgao'?' (texto do site, do WhatsApp, da planilha)':''}. Ex.: <i>${esc(ex)}</i> A IA preenche os campos e você confere antes de enviar.</p>
+  <textarea id="ia-texto" class="colar" style="min-height:24vh" placeholder="${m==='orgao'?'Cole ou escreva os dados…':'O que aconteceu…'}" aria-label="Texto">${esc(S.rascIA||'')}</textarea>
   <div class="acoes"><button class="b" data-a="ia-clip">📋 Colar</button><button class="b ia grande" data-a="ia-novo">✨ Estruturar</button></div>
-  <p class="iainfo">${S.priv.on?'🔒 Proteção de nomes ligada. ':''}Para uma saída que já está em andamento, use <b>➕ Atualizar</b> no cartão verde.</p></section>`}
+  <p class="iainfo">${S.priv.on?'🔒 Proteção de nomes ligada. ':''}${org?'':'Para uma saída em andamento, use <b>➕ Atualizar</b> no cartão verde. '}Já veio pronto (bloco #DADOS${org?'':', #ATUALIZAÇÃO, "todas as ocorrências de X foram atendidas"'}, tabela do SISGEO ou da CGREE)? Cole aqui: entra direto, sem gastar a IA.</p>
+  <div class="acoes">${pf==='CGREE'||adm?`<label class="b" style="cursor:pointer">📎 Abrir planilha da CGREE (CSV ou Excel)<input type="file" id="arq-csv" accept=".csv,.tsv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf" hidden></label>`:''}<button class="b" data-a="imprensa">🔗 Link de imprensa ou rede social</button></div></section>`}
 function telaPriv(){folha(`<h2>🔒 Privacidade da IA</h2><form class="form" id="f-priv">
   <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="on" ${S.priv.on?'checked':''} style="width:22px;height:22px"> Trocar nomes por marcadores antes de mandar para a IA</label>
   <label>Nomes a proteger (um por linha)<textarea name="nomes" rows="6" style="border:1px solid var(--borda);background:var(--sup2);border-radius:9px;padding:8px" placeholder="CAP BM Silva&#10;SGT BM Souza">${esc(S.priv.nomes)}</textarea></label>
@@ -832,7 +853,9 @@ document.addEventListener('submit',e=>{if(e.target.id!=='f-priv')return;const f=
 let _rasc;document.addEventListener('input',e=>{if(e.target.id!=='ia-texto')return;S.rascIA=e.target.value;clearTimeout(_rasc);_rasc=setTimeout(salvar,600)});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
   if(a==='ia-novo'){const t=($('ia-texto')||{}).value?.trim()||'';if(t.length<10){toast('Escreva o que aconteceu');return}
-    estruturar({id:uid(),modo:'novo',texto:t,em:Date.now(),estado:'espera'},b)}
+    if(jaEstruturado(t)){lerColadoApp(t);if(ED||ED2||ED3){S.rascIA='';salvar()}return}
+    estruturar({id:uid(),modo:modoIA(),texto:t,em:Date.now(),estado:'espera'},b)}
+  else if(a==='ia-tipo'){S.iaTipoAdm=b.dataset.v;salvar();const y=$('main').scrollTop;render();$('main').scrollTop=y}
   else if(a==='ia-atu'){const t=$('colar').value.trim(),co=($('atu-coord')||{}).value?.trim()||'';if(t.length<3){toast('Escreva o que aconteceu');return}
     if(co&&!lerCoord(co)){toast('Coordenadas não reconhecidas: use graus decimais (ex.: -22.54321, -44.12345)');return}
     estruturar({id:uid(),modo:'atualizacao',alvo:ED4.id,hora:$('atu-hora').value||agora(),coord:co,texto:t,em:Date.now(),estado:'espera'},b)}
@@ -1205,6 +1228,7 @@ function telaConfOrg(){
   const meus=tiposMeus(),it=ED2.itens,ok=it.filter(x=>meus.includes(x.tipo));
   const avisos=[];if(ED2.ignoradas)avisos.push(ED2.ignoradas+' linha(s) de outros tipos ou excluídas foram deixadas de fora.');if(it.some(x=>!x.municipio&&!(x.extra&&x.extra.estado)))avisos.push('Há município não reconhecido: escolha na lista.');if(it.length>ok.length)avisos.push((it.length-ok.length)+' item(ns) não são do '+nomeOrgao()+' e não serão enviados.');if(it.some(x=>x.semHora&&!x._id))avisos.push('A IA não informou a hora: confira a hora de cada item.');
   $('main').innerHTML=`<section class="card">
+    ${ED2._ia?iaInfo(ED2._ia):''}
     <div class="cab"><span class="tag">${esc(nomeOrgao())}</span><span class="dica">${it.length} item(ns) para conferir${it[0]?._id?' · corrige o que já foi enviado':''}</span></div>
     ${avisos.length?`<ul class="avisos">${avisos.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p class="okmsg">✓ Tudo identificado. Confira e envie.</p>'}
     ${it.map((x,i)=>{const pode=meus.includes(x.tipo);return`<div class="lanc${pode?'':' off'}"><h3><span>${ICONE_T[x.tipo]||''} ${esc(ROT_T[x.tipo]||x.tipo)}${x.municipio?' · '+esc(x.municipio):x.extra&&x.extra.estado?' · Estado (todos)':''}${x.extra&&x.extra.distribuidora?' · '+esc(x.extra.distribuidora):''}</span><button data-a="tirar" data-i="${i}" aria-label="Tirar este item">✕ tirar</button></h3>
@@ -1227,6 +1251,7 @@ const idL=x=>{const d=new Date(x.hora),q=d.getFullYear()+pad(d.getMonth()+1)+pad
 function enviarOrg(){
   const meus=tiposMeus(),sel=ED2.itens.filter(x=>meus.includes(x.tipo));
   if(!sel.length){toast('Nada que o seu código possa enviar');return}
+  if(ED2._iaq)S.iaq=S.iaq.filter(q=>q.id!==ED2._iaq);
   if(sel.some(x=>!x.municipio&&!(x.extra&&x.extra.estado))){toast('Escolha o município de todos os itens');return}
   sel.forEach(x=>{
     if(x.tipo==='tempo')x.valor=x.extra.tmax??'';
@@ -1442,10 +1467,10 @@ document.addEventListener('input',editarCampo);document.addEventListener('change
 document.addEventListener('change',e=>{if(e.target.id!=='arq-csv')return;const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
   if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){folha(`<h2>PDF não dá para ler direto</h2><p>O PDF não guarda a tabela como tabela, e os números podem se misturar entre municípios. Faça assim:</p><ol class="lt"><li>Abra a sua IA e cole o <b>prompt da CGREE</b> (menu ☰).</li><li>Anexe o PDF e peça os dados.</li><li>Cole a resposta aqui e confira.</li></ol><div class="acoes"><button class="b pri" data-a="prompt-org" data-p="CGREE">🤖 Copiar o prompt da CGREE</button><button class="b" data-a="fechar">Fechar</button></div>`);return}
   if(/\.xls$/i.test(f.name)){toast('Formato antigo do Excel (.xls): salve como .xlsx ou CSV e abra de novo');return}
-  if(/\.xlsx$/i.test(f.name)){lerXlsx(f).then(t=>{$('colar').value=t;toast(f.name+': '+(t.split('\n').length-1)+' linha(s)');lerColadoApp(t)}).catch(err=>toast('Não foi possível ler a planilha: '+(err.message||err)));return}
+  if(/\.xlsx$/i.test(f.name)){lerXlsx(f).then(t=>{($('ia-texto')||$('colar')).value=t;toast(f.name+': '+(t.split('\n').length-1)+' linha(s)');lerColadoApp(t)}).catch(err=>toast('Não foi possível ler a planilha: '+(err.message||err)));return}
   const ler=enc=>new Promise((ok,erro)=>{const r=new FileReader();r.onload=()=>ok(String(r.result||''));r.onerror=erro;r.readAsText(f,enc)});
   ler('utf-8').then(t=>/\uFFFD/.test(t)?ler('windows-1252'):t).then(t=>{t=t.replace(/^\uFEFF/,'');if(t.trim().length<20){toast('Arquivo vazio');return}
-    $('colar').value=t;const n=t.split('\n').filter(l=>l.trim()).length-1;toast(f.name+': '+n+' linha(s)');lerColadoApp(t)}).catch(()=>toast('Não foi possível ler o arquivo'))});
+    ($('ia-texto')||$('colar')).value=t;const n=t.split('\n').filter(l=>l.trim()).length-1;toast(f.name+': '+n+' linha(s)');lerColadoApp(t)}).catch(()=>toast('Não foi possível ler o arquivo'))});
 $('folha').addEventListener('click',e=>{if(e.target.id==='folha')fecha()});
 $('b-menu').onclick=menu;
 // modo claro ou escuro: segue o celular até a pessoa escolher; a escolha fica guardada neste aparelho
