@@ -763,7 +763,7 @@ function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||
   if(nv(d.situacao_atual))L.push('SITUAÇÃO ATUAL: '+nv(d.situacao_atual));
   if(d.encerrada)L.push('STATUS: Encerrada');
   return L.join('\n')}
-const iaInfo=m=>`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length?`<ul class="avisos">${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
+const iaInfo=m=>`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
 const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(Boolean).slice(0,6),iaq:iaq||''});
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
@@ -790,7 +790,17 @@ function normIA(d){if(!d)return d;
   for(const o of [d,d.mudou])if(o){if('se' in o)o.se=seNorm(nv(o.se))||null;
     for(const k of ['ajuda_humanitaria','ocorrencias_atendidas'])if(k in o)o[k]=simNao(nv(o[k]))||null}
   return d}
-function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);
+// trava de evidência: campo de sim/não ou número de danos humanos só vale se o texto do agente falar do assunto
+// (os modelos reserva às vezes preenchem "Em avaliação", "Sim" ou 0 sem base). O que cair vira aviso na conferência.
+const EVID={se:[/decret|emergenc|\bse\b\s*(nivel|i{1,2}\b|[12]\b|[,.;:!]|$|(em|foi|sera|nao|ja)\b)/m,'situação de emergência'],ajuda_humanitaria:[/ajuda|kit|cesta|colch|humanit|donativ|agua potavel|agua mineral/,'ajuda humanitária'],
+  ocorrencias_atendidas:[/atendid/,'ocorrências atendidas'],
+  desabrigados:[/desabrig/,'desabrigados'],desalojados:[/desaloj/,'desalojados'],afetados:[/afetad|atingid/,'afetados'],
+  obitos:[/obito|mort|falec|vitima fatal/,'óbitos'],feridos:[/ferid/,'feridos'],desaparecidos:[/desaparec/,'desaparecidos'],
+  pontos_apoio:[/ponto.{0,4}apoio/,'pontos de apoio'],abrigos:[/\babrig/,'abrigos']};
+function travaEvidencia(d,texto,meta){const t=norm(texto);meta.descartes=meta.descartes||[];
+  for(const o of [d,d&&d.mudou])if(o)for(const k in EVID){const v=o[k];if(v===null||v===undefined||v==='')continue;
+    if(!EVID[k][0].test(t)){meta.descartes.push(EVID[k][1]+' = "'+v+'"');o[k]=null}}}
+function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')travaEvidencia(j.dados,item.texto,meta);
   if(item.modo==='orgao'){const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
     ED=null;ED4=null;lerColadoApp(t);if(ED2){ED2._ia=meta;ED2._iaq=item.id;ED2._txt=item.texto;telaConfOrg()}return}
   travaSE(j.dados,item.texto,meta);
