@@ -909,12 +909,15 @@ function travaEnergia(d,texto,meta){if(!d||!Array.isArray(d.itens))return;meta.n
     if(f&&f.dist&&!nv(x.distribuidora))x.distribuidora=f.dist[1]});
   F.filter(f=>f.reg).forEach(f=>{const x=E.find(x=>!nv(x.municipio)&&norm(nv(x.regiao))===norm(f.reg));
     if(x){if(+x.ucs_sem_energia!==f.v){meta.notas.push('Região '+f.reg+': '+fmtN(f.v)+'.');x.ucs_sem_energia=f.v}if(!nv(x.distribuidora)&&f.dist)x.distribuidora=f.dist[1];return}
+    const y=E.find(x=>!nv(x.municipio)&&!nv(x.regiao)&&+x.ucs_sem_energia===f.v);
+    if(y){y.regiao=f.reg;if(!nv(y.distribuidora)&&f.dist)y.distribuidora=f.dist[1];meta.notas.push('Região '+f.reg+' ('+fmtN(f.v)+'): a IA lançou como total do estado; passou para região.');return}
     d.itens.push({tipo:'energia',municipio:null,regiao:f.reg,data:null,hora:null,distribuidora:f.dist?f.dist[1]:null,ucs_sem_energia:f.v,percentual_ucs:null,previsao:null,observacao:null});
     meta.notas.push('Região '+f.reg+' ('+fmtN(f.v)+(f.dist?', '+f.dist[1]:'')+') incluída como região.')});
   F.filter(f=>f.est).forEach(f=>{const x=E.find(x=>!nv(x.municipio)&&!nv(x.regiao)&&norm(nv(x.distribuidora)).includes(f.dist[2]));
     if(x){if(+x.ucs_sem_energia!==f.v){meta.notas.push('Total da '+f.dist[1]+' no estado: '+fmtN(f.v)+'.');x.ucs_sem_energia=f.v}return}
     d.itens.push({tipo:'energia',municipio:null,data:null,hora:null,distribuidora:f.dist[1],ucs_sem_energia:f.v,percentual_ucs:null,previsao:null,observacao:null});
-    meta.notas.push('Total da '+f.dist[1]+' no estado ('+fmtN(f.v)+') incluído: estava no texto e a IA não lançou.')})}
+    meta.notas.push('Total da '+f.dist[1]+' no estado ('+fmtN(f.v)+') incluído: estava no texto e a IA não lançou.')});
+  const vistos=new Set();d.itens=d.itens.filter(x=>{if(x.tipo!=='energia')return true;const k=[norm(nv(x.municipio)||''),norm(nv(x.regiao)||''),norm(nv(x.distribuidora)||''),+x.ucs_sem_energia].join('|');if(vistos.has(k)){meta.notas.push('Item de energia repetido retirado ('+fmtN(x.ucs_sem_energia)+').');return false}vistos.add(k);return true})}
 const fmtN=v=>Number(v).toLocaleString('pt-BR');
 async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')limparOcs(j.dados,meta);if(item.modo!=='orgao')travaEvidencia(j.dados,item.texto,meta);
   if(item.modo==='orgao'){travaEnergia(j.dados,item.texto,meta);const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
@@ -1368,15 +1371,18 @@ function telaConfOrg(){
     ${avisos.length?`<ul class="avisos">${avisos.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p class="okmsg">✓ Tudo identificado. Confira e envie.</p>'}
     ${it.map((x,i)=>{const pode=meus.includes(x.tipo);return`<div class="lanc${pode?'':' off'}"><h3><span>${ICONE_T[x.tipo]||''} ${esc(ROT_T[x.tipo]||x.tipo)}${x._atualiza?' <small style="font-weight:400">↻ atualiza o item de '+esc(dmhm(x._atualiza.quando))+(x._atualiza.de?' ('+esc(x._atualiza.de)+')':'')+'</small>':''}${x.municipio?' · '+esc(x.municipio):foraMun(x)?' · '+esc(rotFora(x)):''}${x.extra&&x.extra.distribuidora?' · '+esc(x.extra.distribuidora):''}</span><button data-a="tirar" data-i="${i}" aria-label="Tirar este item">✕ tirar</button></h3>
       ${x.tipo==='sisgeo'?(()=>{const op=opcoesMissao(x.municipio);return`<div class="campos" style="margin-bottom:9px"><label class="f">Vincular a uma saída ou informe da REDEC? (opcional)${op.length?`<select data-ci="${i}" data-ck="extra.missao_id"><option value="">Não vincular</option>${op.map(m=>`<option value="${esc(m.id)}" ${m.id===x.extra.missao_id?'selected':''}>${esc(rotMissao(m))}</option>`).join('')}</select>`:''}</label>${op.length?'':`<p class="dica f" style="margin:0">${MIS.t||MIS.erro?esc(MIS.erro||'Nenhuma mobilização ou informe de REDEC'+(x.municipio?' de '+x.municipio:'')+' nos últimos 20 dias. A ocorrência entra sem vínculo.'):'Buscando os registros das REDECs…'}</p>`}</div>`})():''}
-      <div class="campos">${x.extra&&x.extra.estado?'<p class="f" style="margin:0"><b>Estado (todos)</b> · total da distribuidora</p>':x.extra&&x.extra.regiao?`<label class="f">Região (vários bairros ou municípios)<input data-ci="${i}" data-ck="extra.regiao" list="dl-regioes" value="${esc(x.extra.regiao)}"></label><datalist id="dl-regioes">${REGIOES_E.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>`:`<label class="f">Município${selMun(`data-ci="${i}" data-ck="municipio"`,x.municipio)}</label>`}<label class="f">Data e hora da informação<input type="datetime-local" data-ci="${i}" data-ck="hora" value="${esc(inputLocal(new Date(x.hora)))}"></label>
+      <div class="campos">${x.tipo==='energia'?(()=>{const a=x.extra.estado?'estado':x.extra.regiao!==undefined&&!x.municipio?'regiao':'municipio';return`<label class="f">Abrangência<select data-ci="${i}" data-ck="_abr">${[['estado','Estado (todos) · total da distribuidora'],['regiao','Região (vários bairros ou municípios)'],['municipio','Município']].map(([v,r])=>`<option value="${v}" ${v===a?'selected':''}>${r}</option>`).join('')}</select></label>`})():''}${x.extra&&x.extra.estado?'':x.extra&&x.extra.regiao!==undefined&&!x.municipio?`<label class="f">Nome da região<input data-ci="${i}" data-ck="extra.regiao" list="dl-regioes" value="${esc(x.extra.regiao)}"></label><datalist id="dl-regioes">${REGIOES_E.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>`:`<label class="f">Município${selMun(`data-ci="${i}" data-ck="municipio"`,x.municipio)}</label>`}<label class="f">Data e hora da informação<input type="datetime-local" data-ci="${i}" data-ck="hora" value="${esc(inputLocal(new Date(x.hora)))}"></label>
       ${camposDe(x).map(([c,r,t,f])=>{const v=pegar(x,c);if(t.startsWith('sel:'))return`<label${f?' class="f"':''}>${esc(r)}<select data-ci="${i}" data-ck="${c}">${t.slice(4).split('|').map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
         return`<label${f?' class="f"':''}>${esc(r)}<input data-ci="${i}" data-ck="${c}" ${t==='num'?'inputmode="decimal"':''} value="${esc(t==='num'&&typeof v==='number'?String(v).replace('.',','):v??'')}"></label>`}).join('')}</div>
-      ${!x.municipio&&!foraMun(x)?`<div class="err">Município não reconhecido${x.munTxt?' ("'+esc(x.munTxt)+'")':''}: escolha na lista.</div>`:''}${pode?'':`<div class="err">O código do ${esc(nomeOrgao())} não lança ${esc(ROT_T[x.tipo]||x.tipo)}.</div>`}</div>`}).join('')}
+      ${!x.municipio&&!foraMun(x)&&x.extra&&x.extra.regiao!==undefined?'<div class="err">Escreva o nome da região.</div>':!x.municipio&&!foraMun(x)?`<div class="err">Município não reconhecido${x.munTxt?' ("'+esc(x.munTxt)+'")':''}: escolha na lista.</div>`:''}${pode?'':`<div class="err">O código do ${esc(nomeOrgao())} não lança ${esc(ROT_T[x.tipo]||x.tipo)}.</div>`}</div>`}).join('')}
   </section>
   <div class="rodape"><button class="b" data-a="cancelar-org">✕ Cancelar</button><button class="b ok" data-a="enviar-org">✓ Enviar ${ok.length} para a planilha</button></div>`;
   $('main').scrollTop=0;
 }
 function editarOrg(e){const i=+e.target.dataset.ci,c=e.target.dataset.ck,x=ED2&&ED2.itens[i];if(!x)return;let v=e.target.value;
+  if(c==='_abr'){if(e.type!=='change')return;const r=x.extra.regiao||'';if(x.municipio)Object.defineProperty(x,'_munAnt',{value:x.municipio,writable:true,configurable:true});delete x.extra.estado;delete x.extra.regiao;if(v==='municipio'&&x._munAnt)x.municipio=x._munAnt;
+    if(v==='estado'){x.extra.estado=true;x.municipio=''}else if(v==='regiao'){x.extra.regiao=r||regiaoDe(x.texto||'')||'';x.municipio=''}
+    const y=$('main').scrollTop;telaConfOrg();$('main').scrollTop=y;return}
   if(c==='hora'){if(v)x.hora=isoLocal(new Date(v));x.semHora=false;return}
   const cp=camposDe(x).find(q=>q[0]===c);if(cp&&cp[2]==='num')v=v===''?'':numDec(v);
   por(x,c,v);if(c==='municipio'&&x.tipo==='sisgeo'){x.extra.missao_id='';autoVinculo(x)}if(c==='municipio'&&e.type==='change'){const y=$('main').scrollTop;telaConfOrg();$('main').scrollTop=y}}
@@ -1388,7 +1394,7 @@ function enviarOrg(){
   if(!sel.length){toast('Nada que o seu código possa enviar');return}
   if(ED2._iaq)S.iaq=S.iaq.filter(q=>q.id!==ED2._iaq);
   CTX14={t:0,D:null};
-  if(sel.some(x=>!x.municipio&&!foraMun(x))){toast('Escolha o município de todos os itens');return}
+  if(sel.some(x=>!x.municipio&&!foraMun(x))){toast(sel.some(x=>!x.municipio&&!foraMun(x)&&x.extra&&x.extra.regiao!==undefined)?'Escreva o nome da região':'Escolha o município de todos os itens');return}
   sel.forEach(x=>{
     if(x.tipo==='tempo')x.valor=x.extra.tmax??'';
     const id=x._id||idL(x),i=S.ls.findIndex(r=>r.id===id),ant=i>=0?S.ls[i]:null;
