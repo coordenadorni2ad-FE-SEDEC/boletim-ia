@@ -665,6 +665,24 @@ async function abrirRegistro(id,modo){toast('Abrindo…');let j;
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.r;if(!k||!ED5||k!=='q')return;ED5.q=e.target.value;const el=$('reg-lista');if(el)el.innerHTML=listaRegistros()});
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.r;if(!k||!ED5||k==='q')return;ED5[k]=e.target.value;carregarRegistros()});
 
+// saídas ativas da REDEC lançadas em outro aparelho (ou por outro agente) aparecem no cartão verde;
+// a que foi encerrada em outro aparelho sai do cartão. Cópia com alteração ainda não enviada não é tocada.
+let SAIDAS_T=0;
+async function saidasDaPlanilha(forca){if(S.cfg.perfil!=='REDEC'||!S.cfg.url||!S.cfg.token||!navigator.onLine)return;
+  if(!forca&&Date.now()-SAIDAS_T<120000)return;SAIDAS_T=Date.now();
+  let L;try{const j=await getJ({so:'registros',dias:4});if(!Array.isArray(j.registros))return;L=j.registros}catch(e){return}
+  let mudou=false;
+  for(const r of L){if(r.tipo==='Informe'||(S.cfg.redec&&String(+r.redec)!==String(+S.cfg.redec)))continue;
+    const loc=S.rs.find(x=>x.id===r.id),enc=r.status==='Encerrada';
+    if(loc){if(loc.rev>(loc.srev||0)||loc.status==='Encerrada')continue;
+      if(enc&&loc.aberta){loc.aberta=false;loc.status='Encerrada';mudou=true}
+      else if(!enc&&!loc.aberta){loc.aberta=true;mudou=true}
+      continue}
+    if(enc)continue;
+    try{const C=guardarCopia(daPlanilha(await getJ({so:'registro',id:r.id})));C.aberta=true;mudou=true}catch(e){}}
+  if(mudou){salvar();if(!ED&&!ED2&&!ED3&&!ED4&&!ED5)render()}}
+addEventListener('online',()=>saidasDaPlanilha(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)saidasDaPlanilha()});
 function escolherSaida(t){const A=abertas();
   if(!A.length){toast('Nenhuma saída em andamento neste aparelho. Cole o boletim completo.');return}
   if(A.length===1){aplicarAtualizacao(A[0].id,agora(),t,false);return}
@@ -1563,7 +1581,7 @@ const temaEscuro=()=>{const t=document.documentElement.dataset.theme;return t?t=
 const marcarTema=()=>{document.documentElement.toggleAttribute('data-escuro',temaEscuro());$('b-tema').setAttribute('aria-label',temaEscuro()?'Mudar para o modo claro':'Mudar para o modo escuro');document.querySelector('meta[name=theme-color]')?.setAttribute('content',temaEscuro()?'#0b1422':'#0f1b2d')};
 $('b-tema').onclick=()=>{const n=temaEscuro()?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('bc-tema',n)}catch(_){}marcarTema();toast(n==='dark'?'Modo escuro':'Modo claro')};
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',marcarTema);marcarTema();
-render();if(pendentes())setTimeout(()=>sync(false),2500);
+render();if(pendentes())setTimeout(()=>sync(false),2500);setTimeout(()=>saidasDaPlanilha(true),1200);
 if(S.cfg.url&&S.cfg.token&&!S.cfg.perfil)detectarPerfil();
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai$|claudeusercontent/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
 
