@@ -239,6 +239,7 @@ function iaPrompt_(modo, ctx) {
     '- se, ajuda_humanitaria e ocorrencias_atendidas: só preencha se o texto falar disso. se = "Não", "Sim", "Sim – SE Nível I", "Sim – SE Nível II" ou "Em avaliação". "Vai decretar SE" sem nível = "Sim". Nunca escolha um nível de SE que não foi dito. ajuda_humanitaria e ocorrencias_atendidas = "Sim", "Não" ou "Em avaliação".',
     '- desabrigados, desalojados e afetados são números diferentes: nunca copie um no outro.',
     '- Casas ou imóveis interditados, danificados ou destruídos vão em danos_materiais (e na ocorrência).',
+    '- ocorrencias (e novas_ocorrencias) = só danos ou eventos no terreno (deslizamento, alagamento, inundação, queda de árvore, imóvel interditado, via bloqueada…), com o local quando houver. Nunca cabeçalho, data de envio ou recebimento, pedido de confirmação ou observação geral.',
     '- fonte = quem passou a informação (ex.: "Coordenador municipal de Defesa Civil"), só se o texto disser. Nunca a própria REDEC.',
     '- Nomes de pessoas podem vir trocados por marcadores como [P1]; copie os marcadores exatamente como estão.',
     '- Em "faltando", liste em até 5 itens curtos o que um boletim completo precisaria e o texto não trouxe.'

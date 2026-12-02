@@ -744,7 +744,7 @@ function textoNovoIA(d,falta){
   else{
     const dh=MAPA_NUM.filter(([k])=>num(k)!=='').map(([k,,rot])=>(rot||k).replace(/^Nº de /,'')+': '+num(k));
     L.push('REDEC '+(rd||'[confirmar]')+' - '+rn,'PARA REGISTRO E CONHECIMENTO','','📅 Data: '+data,'🌊 Evento: '+C(d.evento),'📍 Município: '+C(mun),'📌 Localidade afetada: '+C(d.locais_afetados),'',
-      '🌊 CENÁRIO',C(d.cenario),'','⚠️ OCORRÊNCIAS E DANOS',...ocs.map(o=>'▪️ '+o),'👨‍👩‍👧 '+(dh.length?dh.join('; ')+'.':'[confirmar danos humanos]'),'','📍 STATUS',
+      '🌊 CENÁRIO',C(d.cenario),'','⚠️ OCORRÊNCIAS E DANOS',...ocs.map(o=>'▪️ '+o),...(dh.length?['👨‍👩‍👧 '+dh.join('; ')+'.']:[]),'','📍 STATUS',
       ...lt.map(f=>'▪️ '+hTxt(f.hora)+': '+f.texto),...(nv(d.situacao_atual)?[nv(d.situacao_atual)]:[]),'','Esta REDEC '+(rd||'[confirmar]')+' segue em contato com a Defesa Civil Municipal.','','Fonte: '+(nv(d.fonte)||(mun?'DCM de '+mun:'[confirmar]')))}
   const sg=nv(d.sisgeo_evento)||nv(d.sisgeo_ocorrencia);
   L.push('','#DADOS','TIPO: '+(mob?'Mobilização':'Informe'),'REDEC: '+X(rd),'DATA: '+data,'HORA: '+hAt,'VTR: '+X(d.vtr),'EQUIPE: '+X(d.equipe),'MUNICÍPIO: '+X(mun),
@@ -764,7 +764,7 @@ function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||
   if(nv(d.situacao_atual))L.push('SITUAÇÃO ATUAL: '+nv(d.situacao_atual));
   if(d.encerrada)L.push('STATUS: Encerrada');
   return L.join('\n')}
-const iaInfo=m=>(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
+const iaInfo=m=>((m.lixo||[]).length?`<ul class="avisos">${m.lixo.map(x=>`<li class="ia">✨ Não entrou como ocorrência: "${esc(x)}" (parece texto do informe, não um dano no terreno). Se for ocorrência, escreva no campo Ocorrências.</li>`).join('')}</ul>`:'')+(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
 const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(Boolean).slice(0,6),iaq:iaq||''});
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
@@ -835,12 +835,16 @@ async function anteriorDoMunicipio(mun){if(!mun)return null;const lim=limiteVig(
 const TRAZ=[['desabrigados','desabrig','desabrigados'],['desalojados','desaloj','desalojados'],['afetados','afet','afetados'],['obitos','obitos','óbitos'],['feridos','feridos','feridos'],
   ['desaparecidos','desaparec','desaparecidos'],['pontos_apoio','apoio','pontos de apoio'],['abrigos','abrigos','abrigos'],['se','se','SE'],['ajuda_humanitaria','ajuda','ajuda humanitária'],
   ['cobrade','cobrade','COBRADE'],['evento','evento','evento'],['danos_materiais','danosMat','danos materiais'],['locais_afetados','locais','locais afetados']];
+const ocLixo=s=>{const t=String(s||''),n=norm(t).trim();
+  return /[\[\]]/.test(t)||/\bconfirmar\b/.test(n)||/^(atualizacao|informe|boletim|mensagem|registro|relatorio)\b.{0,40}\b(recebid|enviad|atualizad|de \d)/.test(n)||/^(atualizacao|informe|boletim) (recebid|enviad)/.test(n)};
+function limparOcs(d,meta){meta.lixo=meta.lixo||[];
+  for(const k of ['ocorrencias','novas_ocorrencias'])if(Array.isArray(d[k]))d[k]=d[k].filter(o=>{const x=nv(o&&o.descricao);if(!x)return false;if(ocLixo(x)){meta.lixo.push(x);return false}return true})}
 function trazerAnterior(d,P,meta){if(!P)return;const itens=[];
   for(const [kj,kr,rot] of TRAZ){const v=nv(P[kr]);if(v===''||(d[kj]!==null&&d[kj]!==undefined&&nv(d[kj])!==''))continue;
     d[kj]=/^\d+$/.test(v)&&NUM_IA[kj]?+v:v;itens.push(rot+' '+v)}
   // ocorrências ainda em aberto no boletim anterior
   if(P.atend!=='Sim'&&(P.ocs||[]).length){const ja=(d.ocorrencias||[]).map(o=>norm(o.descricao).slice(0,25));let n=0;
-    d.ocorrencias=d.ocorrencias||[];(P.ocs||[]).forEach(o=>{const {c,txt}=ocCoord(o),t=tirarCoord(txt||o);if(ja.some(x=>x&&norm(t).includes(x.slice(0,15))))return;d.ocorrencias.push({descricao:t,lat:c?c[0]:null,lon:c?c[1]:null});n++});
+    d.ocorrencias=d.ocorrencias||[];(P.ocs||[]).forEach(o=>{const {c,txt}=ocCoord(o),t=tirarCoord(txt||o);if(ocLixo(t))return;if(ja.some(x=>x&&norm(t).includes(x.slice(0,15))))return;d.ocorrencias.push({descricao:t,lat:c?c[0]:null,lon:c?c[1]:null});n++});
     if(n)itens.push(n+' ocorrência(s) em aberto')}
   if(itens.length)meta.trazidos={quando:dm(P.data)+(P.hora?' às '+P.hora:''),itens}}
 // resposta lançada de novo (ex.: "os kits de Petrópolis foram entregues"): atualiza o item aberto, não cria outro
@@ -862,7 +866,7 @@ async function ligarRespostas(itens){const abertas=await respostasAbertas();if(!
     const c=abertas.filter(a=>norm(a.municipio)===norm(x.municipio)&&norm(a.extra.categoria||'')===cat&&[...palavrasR(a.texto)].some(p=>w.has(p)||[...w].some(q=>q.startsWith(p.slice(0,5))||p.startsWith(q.slice(0,5)))));
     if(c.length!==1)return;const a=c[0];x._id=a.id||undefined;x._atualiza={de:a.extra.status||'',quando:a.hora};x.texto=a.texto||x.texto;
     if(!nv(x.extra.quantidade)&&a.extra.quantidade)x.extra.quantidade=a.extra.quantidade})}
-async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')travaEvidencia(j.dados,item.texto,meta);
+async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')limparOcs(j.dados,meta);if(item.modo!=='orgao')travaEvidencia(j.dados,item.texto,meta);
   if(item.modo==='orgao'){const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
     ED=null;ED4=null;lerColadoApp(t);if(ED2){ED2._ia=meta;ED2._iaq=item.id;ED2._txt=item.texto;await ligarRespostas(ED2.itens);if(ED2)telaConfOrg()}return}
   travaSE(j.dados,item.texto,meta);
@@ -873,7 +877,7 @@ async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);i
   const R=camposIA(ler(t),j.dados);R._base=clone(R);ED=Object.assign(R,{_ia:meta,_iaq:item.id,_txt:item.texto});ED4=null;render()}
 // o JSON da IA manda nos campos: o que ela deixou em branco fica em branco (o leitor de texto não adivinha)
 const NUM_IA={desabrigados:'desabrig',desalojados:'desaloj',afetados:'afet',obitos:'obitos',feridos:'feridos',desaparecidos:'desaparec',pontos_apoio:'apoio',abrigos:'abrigos'};
-function camposIA(R,d){for(const k in NUM_IA)R[NUM_IA[k]]=d[k]===null||d[k]===undefined?'':String(d[k]);
+function camposIA(R,d){R.ocs=(d.ocorrencias||[]).filter(o=>nv(o.descricao)).map(ocLinha);for(const k in NUM_IA)R[NUM_IA[k]]=d[k]===null||d[k]===undefined?'':String(d[k]);
   R.atend=simNao(nv(d.ocorrencias_atendidas));R.se=seNorm(nv(d.se));R.ajuda=simNao(nv(d.ajuda_humanitaria));
   R.fonte=nv(d.fonte);R.danosMat=nv(d.danos_materiais);R.evento=nv(d.evento);R.cobrade=nv(d.cobrade);
   if(R.tipo==='Mobilização'){R.vtr=nv(d.vtr);R.equipe=nv(d.equipe)}
