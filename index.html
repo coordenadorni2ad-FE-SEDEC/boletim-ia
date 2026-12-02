@@ -798,7 +798,7 @@ function travaSE(d,texto,meta){const t=norm(texto),disse=/nivel\s*(i{1,2}|1|2|um
   for(const o of [d,d&&d.mudou])if(o&&/n[ií]vel/i.test(nv(o.se))&&!disse){o.se='Sim';meta.faltando.unshift('nível da SE (a IA sugeriu um nível que o texto não diz)')}}
 const nIA=v=>v===null||v===undefined||v===''?'Não informado':String(v);
 function textoOrgaoIA(d){const L=['#DADOS'];
-  for(const x of (d.itens||[])){const cab=['MUNICÍPIO: '+nIA(x.municipio),'DATA: '+(nv(x.data)||dataBR(hoje()))];if(nv(x.hora))cab.push('HORA: '+nv(x.hora));
+  for(const x of (d.itens||[])){const cab=['MUNICÍPIO: '+(x.tipo==='energia'&&!nv(x.municipio)?'Estado':nIA(x.municipio)),'DATA: '+(nv(x.data)||dataBR(hoje()))];if(nv(x.hora))cab.push('HORA: '+nv(x.hora));
     const obs='OBSERVAÇÃO: '+nIA(x.observacao);
     if(x.tipo==='rio')L.push(...cab,'RIO: '+nIA(x.rio),'ESTAÇÃO: '+nIA(x.estacao),'CÓDIGO DA ESTAÇÃO: '+nIA(x.codigo_estacao),'FONTE: '+nIA(x.fonte),'NÍVEL (m): '+nIA(x.nivel_m),
       'COTA DE ATENÇÃO (m): '+nIA(x.cota_atencao_m),'COTA DE ALERTA (m): '+nIA(x.cota_alerta_m),'COTA DE ALERTA MÁXIMO (m): '+nIA(x.cota_alerta_maximo_m),
@@ -920,7 +920,7 @@ async function estruturar(item,btn){
     const j=await chamarIA(item.modo,item.texto,ctxIA(r,item.modo==='atualizacao'?item.hora:''),toast);
     item.estado='pronto';item.res=j;item.erro='';
     if(item.modo==='novo'){S.rascIA='';}
-    if(!S.iaq.some(q=>q.id===item.id))S.iaq.push(item);salvar();IA_OCUP=false;clearInterval(relogio);await conferirIA(item,j)}
+    if(!S.iaq.some(q=>q.id===item.id))S.iaq.push(item);salvar();IA_OCUP=false;clearInterval(relogio);await conferirIA(item,j);if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=rot}}
   catch(e){IA_OCUP=false;clearInterval(relogio);if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=rot}
     if(['rede','limite','ia'].includes(e.codigo)){guardarNaFila(item,e);if(item.modo==='novo'){S.rascIA='';salvar()}ED4=null;render();
       folha(`<h2>${e.codigo==='rede'?'📵 Sem sinal agora':'⏳ A IA não respondeu agora'}</h2><p>${esc(ponto(e.message||''))}</p><p>O texto ficou guardado neste aparelho, no cartão <b>📝 Textos aguardando a IA</b>. Assim que der, o app estrutura sozinho e avisa para você conferir.</p><p class="dica">Se precisar enviar já, use <b>Enviar como texto livre</b> no cartão: vai para a conferência sem a IA.</p><div class="acoes"><button class="b pri" data-a="fechar">Entendi</button></div>`)}
@@ -1200,7 +1200,7 @@ function lerDados(txt){
   const grupos=[];let g=null,dataG='';
   linhas.forEach(l=>{const kv=l.replace(/^[^\p{L}\p{N}]+/u,'').match(/^([^:]{2,60}):\s*(.*)$/);if(!kv)return;
     const lab=norm(kv[1]).trim(),v=kv[2].trim().replace(/[.;]\s*$/,'');const k=(CH_COLAR.find(([re])=>re.test(lab))||[])[1];if(!k)return;
-    if(k==='mun'){g={mun:munOf(v),munTxt:v,kv:{},resp:[],link:[],cm:{}};grupos.push(g);return}
+    if(k==='mun'){const est=/^estado\b/.test(norm(v));g={mun:est?'':munOf(v),munTxt:v,est,kv:{},resp:[],link:[],cm:{}};grupos.push(g);return}
     if(k==='data'){dataG=v;if(g)g.kv.data=v;return}
     if(!g){g={mun:'',munTxt:'',kv:{},resp:[],link:[],cm:{}};grupos.push(g)}
     if(!v||vazio(v))return;
@@ -1220,7 +1220,7 @@ function lerDados(txt){
     if(K.chuva!==undefined||K.acum24!==undefined)itens.push({...base,tipo:'chuva',valor:numDec(K.chuva||''),unidade:'mm/h',extra:{acum24:numDec(K.acum24||''),estacao:K.estacao||''}});
     if(K.rajada!==undefined)itens.push({...base,tipo:'vento',valor:numDec(K.rajada),unidade:'km/h',extra:{estacao:K.estacao||''}});
     if(K.tmax!==undefined||K.umin!==undefined)itens.push({...base,tipo:'tempo',valor:numDec(K.tmax||''),unidade:'°C',extra:{tmax:numDec(K.tmax||''),umin:numDec(K.umin||''),estacao:K.estacao||''}});
-    if(K.ucs!==undefined)itens.push({...base,tipo:'energia',valor:numC(K.ucs),unidade:'UC',texto:[K.obs,K.prev?'Previsão: '+K.prev:''].filter(Boolean).join(' · '),extra:{distribuidora:K.dist||'',pct:numDec(K.pct||'')}});
+    if(K.ucs!==undefined)itens.push({...base,tipo:'energia',valor:numC(K.ucs),unidade:'UC',texto:[K.obs,K.prev?'Previsão: '+K.prev:''].filter(Boolean).join(' · '),extra:Object.assign({distribuidora:K.dist||'',pct:numDec(K.pct||'')},g.est?{estado:true}:{})});
     if(K.sgnum!==undefined||K.sgtipo!==undefined){const ps=lerPos(K.sgpos);itens.push({...base,tipo:'sisgeo',valor:'',texto:K.obs||'',extra:{numero:K.sgnum||'',evento:K.sgev||'',classe:classeSg(K.sgtipo||'',K.sgsub||'')||'Outro',subtipo:K.sgsub||'',endereco:K.sgend||'',situacao:K.sgsit||'',vitimas:numC(K.sgvit||'')||0,lat:ps[0],lon:ps[1],missao_id:''}})}
     g.resp.forEach(x=>{const p=x.v.split(/\s*[;|]\s*/);const cat=x.cat||CAT_RESP.find(c=>norm(p[0]).includes(norm(c).split(' ')[0]))||'Outro';const rest=x.cat?p:p.slice(1);
       const st=ST_RESP.find(s=>rest.some(q=>norm(q).startsWith(norm(s).split(' ')[0])))||'Solicitado';const resto=rest.filter(q=>!ST_RESP.some(s=>norm(q).startsWith(norm(s).split(' ')[0])));
