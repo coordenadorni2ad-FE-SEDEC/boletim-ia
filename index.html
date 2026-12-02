@@ -361,7 +361,7 @@ function avisos(R){const a=[];
   if(S.cfg.redec&&R.redec&&S.cfg.redec!=R.redec)a.push('Seu código é da REDEC '+S.cfg.redec+'. Um registro da REDEC '+R.redec+' será recusado pela planilha (só o código ADMIN envia de outras REDECs).');
   if(R.tipo==='Mobilização'&&!R.vtr)a.push('VTR não encontrada no texto.');
   if(!NUMERICOS.some(k=>String(R[k]??'').trim()))a.push('Nenhum número de danos humanos encontrado.');
-  if(!R.comDados)a.push('O texto veio sem o bloco #DADOS: confira os campos com atenção.');
+  if(!R.comDados)a.push('Entrou sem a IA (texto livre): confira os campos com atenção.');
   return a}
 
 /* ---------- planilha ---------- */
@@ -907,7 +907,8 @@ async function processarFila(){if(IA_OCUP||!navigator.onLine||!S.cfg.url||!S.cfg
 addEventListener('online',()=>setTimeout(processarFila,1500));setInterval(processarFila,60000);
 const modoTxt=q=>q.modo==='orgao'?'Dados de '+nomeOrgao():q.modo==='atualizacao'?'Atualização de '+(S.rs.find(r=>r.id===q.alvo)?.mun||'saída'):'Novo registro';
 // já vem pronto: bloco #DADOS ou #ATUALIZAÇÃO, boletim de REDEC, tabela da CGREE ou do SISGEO, aviso de ocorrências atendidas
-const jaEstruturado=t=>/^W*#s*(dados|atualiza)/im.test(t)||ehBoletim(t)||!!lerTabelaEnergia(t)||!!lerTabelaSisgeo(t)||(!ehOrgao()&&ehAtender(t));
+const temBloco=t=>/^\W*#\s*(dados|atualiza)/im.test(t);
+const jaEstruturado=t=>temBloco(t)||!!lerTabelaEnergia(t)||!!lerTabelaSisgeo(t)||(!ehOrgao()&&ehAtender(t));
 function cardIAQ(){if(!S.iaq.length)return'';
   return`<section class="card iaq"><h2>📝 Textos aguardando a IA ou a conferência (${S.iaq.length})</h2>${S.iaq.map(q=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(modoTxt(q))}</b> · ${esc(new Date(q.em).toTimeString().slice(0,5))} · <span class="st ${q.estado==='pronto'?'ok':q.estado==='erro'?'err':'fila'}">${q.estado==='pronto'?'✓ estruturado':q.estado==='erro'?'⚠️ recusado':'⏳ aguardando'}</span></p>
     <p class="dica" style="margin:2px 0 6px">${esc(q.texto.length>140?q.texto.slice(0,140)+'…':q.texto)}${q.erro&&q.estado!=='pronto'?'<br><i>'+esc(q.erro)+'</i>':''}</p>
