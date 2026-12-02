@@ -466,8 +466,8 @@ function filtrados(){
   const sg=(D.lancamentos||[]).filter(ehOcSg).map(l=>{const e=l.extra,d=dt(l.hora)||dt(l.recebido_em);
     return{id:e.numero||'',evento:e.evento||'',t:l.hora,mun:l.municipio,redec:l.redec,classe:e.classe||'Outro',sub:e.subtipo||'',end:e.endereco||'',lat:e.lat,lon:e.lon,sit:e.situacao||'',vit:+e.vitimas||0,missao:e.missao_id||'',orgao:l.orgao,_t:d,_s:d?locStr(d):'',_id:ID_POR_NOME[norm(l.municipio)]}})
     .filter(x=>x._id&&noP(x._s)&&(!F.redec||+x.redec===+F.redec));
-  const reg=(D.lancamentos||[]).filter(l=>l.tipo==='energia'&&l.extra&&l.extra.regiao&&!l.extra.estado).map(l=>{const d=dt(l.hora)||dt(l.recebido_em);return{...l,_t:d,_s:d?locStr(d):''}}).filter(l=>noP(l._s));
-  const est=(D.lancamentos||[]).filter(l=>l.tipo==='energia'&&l.extra&&l.extra.estado).map(l=>{const d=dt(l.hora)||dt(l.recebido_em);return{...l,_t:d,_s:d?locStr(d):''}}).filter(l=>noP(l._s));
+  const reg=(D.lancamentos||[]).filter(l=>l.tipo==='energia'&&l.extra&&l.extra.regiao&&!l.municipio).map(l=>{const d=dt(l.hora)||dt(l.recebido_em);return{...l,_t:d,_s:d?locStr(d):''}}).filter(l=>noP(l._s));
+  const est=(D.lancamentos||[]).filter(l=>l.tipo==='energia'&&l.extra&&l.extra.estado&&!l.extra.regiao).map(l=>{const d=dt(l.hora)||dt(l.recebido_em);return{...l,_t:d,_s:d?locStr(d):''}}).filter(l=>noP(l._s));
   return{ms,us,os,ls,al,est,reg,sg,ivig};
 }
 const chave=u=>dataISO(u.data)+' '+hora(u._m?.hora_atualizacao)+' '+String(u.recebido_em||'');
