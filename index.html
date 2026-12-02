@@ -790,7 +790,7 @@ function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||
   if(nv(d.situacao_atual))L.push('SITUAÇÃO ATUAL: '+nv(d.situacao_atual));
   if(d.encerrada)L.push('STATUS: Encerrada');
   return L.join('\n')}
-const iaInfo=m=>((m.lixo||[]).length?`<ul class="avisos">${m.lixo.map(x=>`<li class="ia">✨ Não entrou como ocorrência: "${esc(x)}" (parece texto do informe, não um dano no terreno). Se for ocorrência, escreva no campo Ocorrências.</li>`).join('')}</ul>`:'')+(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
+const iaInfo=m=>((m.notas||[]).length?`<ul class="avisos">${m.notas.map(x=>`<li class="ia">✨ Conferido com o texto: ${esc(x)}</li>`).join('')}</ul>`:'')+((m.lixo||[]).length?`<ul class="avisos">${m.lixo.map(x=>`<li class="ia">✨ Não entrou como ocorrência: "${esc(x)}" (parece texto do informe, não um dano no terreno). Se for ocorrência, escreva no campo Ocorrências.</li>`).join('')}</ul>`:'')+(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
 const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(Boolean).slice(0,6),iaq:iaq||''});
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
@@ -892,8 +892,24 @@ async function ligarRespostas(itens){const abertas=await respostasAbertas();if(!
     const c=abertas.filter(a=>norm(a.municipio)===norm(x.municipio)&&norm(a.extra.categoria||'')===cat&&[...palavrasR(a.texto)].some(p=>w.has(p)||[...w].some(q=>q.startsWith(p.slice(0,5))||p.startsWith(q.slice(0,5)))));
     if(c.length!==1)return;const a=c[0];x._id=a.id||undefined;x._atualiza={de:a.extra.status||'',quando:a.hora};x.texto=a.texto||x.texto;
     if(!nv(x.extra.quantidade)&&a.extra.quantidade)x.extra.quantidade=a.extra.quantidade})}
+const DIST_E=[[/\blight\b/,'Light','light'],[/\benel\b|\bampla\b/,'Enel RJ','enel'],[/energisa/,'Energisa','energisa']];
+const numsLinha=l=>[...String(l).matchAll(/(\d{1,3}(?:[.\s]\d{3})+|\d+(?:,\d+)?)\s*(mil\b)?/gi)].map(m=>m[2]?Math.round(parseFloat(m[1].replace(/[.\s]/g,'').replace(',','.'))*1000):+m[1].replace(/[.\s]/g,'').replace(',','.')).filter(v=>v>=100);
+function travaEnergia(d,texto,meta){if(!d||!Array.isArray(d.itens))return;meta.notas=meta.notas||[];
+  const F=[];let dist=null;
+  String(texto||'').split('\n').forEach(l=>{const n=norm(l),dl=DIST_E.find(([re])=>re.test(n));if(dl)dist=dl;
+    const ns=numsLinha(l.replace(/\[[^\]]*\]/g,''));if(!ns.length)return;const mun=munOf(l);
+    if(mun)F.push({mun,dist,v:ns[0]});else if(dl)F.push({est:true,dist:dl,v:ns[0]})});
+  const E=d.itens.filter(x=>x.tipo==='energia');
+  E.filter(x=>nv(x.municipio)).forEach(x=>{const m=munOficial(nv(x.municipio))||munOf(nv(x.municipio)),f=F.find(f=>f.mun===m);
+    if(f&&+x.ucs_sem_energia!==f.v){meta.notas.push(m+': '+(x.ucs_sem_energia?fmtN(x.ucs_sem_energia)+' trocado por ':'')+fmtN(f.v)+' (o número que está junto do município no texto).');x.ucs_sem_energia=f.v}
+    if(f&&f.dist&&!nv(x.distribuidora))x.distribuidora=f.dist[1]});
+  F.filter(f=>f.est).forEach(f=>{const x=E.find(x=>!nv(x.municipio)&&norm(nv(x.distribuidora)).includes(f.dist[2]));
+    if(x){if(+x.ucs_sem_energia!==f.v){meta.notas.push('Total da '+f.dist[1]+' no estado: '+fmtN(f.v)+'.');x.ucs_sem_energia=f.v}return}
+    d.itens.push({tipo:'energia',municipio:null,data:null,hora:null,distribuidora:f.dist[1],ucs_sem_energia:f.v,percentual_ucs:null,previsao:null,observacao:null});
+    meta.notas.push('Total da '+f.dist[1]+' no estado ('+fmtN(f.v)+') incluído: estava no texto e a IA não lançou.')})}
+const fmtN=v=>Number(v).toLocaleString('pt-BR');
 async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')limparOcs(j.dados,meta);if(item.modo!=='orgao')travaEvidencia(j.dados,item.texto,meta);
-  if(item.modo==='orgao'){const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
+  if(item.modo==='orgao'){travaEnergia(j.dados,item.texto,meta);const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
     ED=null;ED4=null;lerColadoApp(t);if(ED2){ED2._ia=meta;ED2._iaq=item.id;ED2._txt=item.texto;await ligarRespostas(ED2.itens);if(ED2)telaConfOrg()}return}
   travaSE(j.dados,item.texto,meta);
   if(item.modo==='atualizacao'){if(!S.rs.find(x=>x.id===item.alvo)){toast('A saída desta atualização não está mais neste aparelho');return}
