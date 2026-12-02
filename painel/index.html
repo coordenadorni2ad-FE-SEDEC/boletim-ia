@@ -66,6 +66,8 @@ button,input,select{font:inherit;color:inherit}
 .sel-mun button{border:0;background:none;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:2px 6px}
 main{padding:18px clamp(16px,3vw,32px) 32px}
 .painel-aba{display:grid;gap:16px}.painel-aba[hidden]{display:none}
+.vig{display:flex;align-items:center;gap:6px;font-weight:600}.vig input{width:16px;height:16px;accent-color:var(--acento)}
+.aviso-vig{background:var(--superficie-2);border-color:var(--borda)}
 .aviso{margin:0;padding:10px 14px;border-radius:8px;background:var(--acento-suave);color:var(--texto-2);border:1px solid color-mix(in srgb,var(--acento) 25%,transparent);font-size:13px}
 .aviso b{color:var(--acento)}
 .grade{display:grid;gap:16px}
@@ -246,10 +248,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <label>Município <select id="f-munsel"></select></label>
   <label>Missões <select id="f-status"><option value="">Todas</option><option value="Ativa">Somente ativas</option></select></label>
   <label>Ocorrências <select id="f-oc"><option value="">Todas</option><option value="Pendente">Em aberto</option></select></label>
+  <label class="vig" title="Inclui o que segue valendo de dias anteriores (até 14 dias antes do período): a última situação de cada município, missões ainda ativas, ajudas e respostas não entregues e as reportagens do evento"><input type="checkbox" id="f-vig" checked> Situação vigente</label>
   <span id="f-mun"></span>
   <button class="botao-limpar" id="f-limpar">Limpar filtros</button>
 </section>
 <main>
+  <p class="aviso aviso-vig" id="aviso-vig" hidden></p>
   <p class="aviso" id="aviso-demo" hidden><b>Dados de demonstração.</b> O painel ainda não está ligado à planilha das mobilizações; os números abaixo são fictícios. Configure em <a href="#" data-ir="fonte">Fonte de dados</a>.</p>
   <section class="painel-aba" data-aba="geral">
     <div class="kpis" id="kpis"></div>
@@ -344,7 +348,8 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 const MUN_REDEC={};for(const k in REDECS)for(const m of REDECS[k][1])MUN_REDEC[norm(m)]=+k;
 let GEO=null,ID_POR_NOME={},NOME_POR_ID={},CENTRO={};
 let DADOS=null,demo=true,alDe='';
-const F={periodo:7,de:'',ate:'',das:'',as:'',redec:'',status:'',oc:'',mun:null,mapa:'indice',pontos:true,vtr:true};
+const VIG_DIAS=14; // situação vigente: o que segue valendo dos 14 dias antes do período
+const F={vig:true,periodo:7,de:'',ate:'',das:'',as:'',redec:'',status:'',oc:'',mun:null,mapa:'indice',pontos:true,vtr:true};
 /* link vindo do app: #fonte=<url>&cod=<código> liga o painel sem digitar nada */
 (()=>{try{const q=new URLSearchParams(location.hash.slice(1)),u=q.get('fonte'),c=q.get('cod');if(u&&c){ls.set('iapiloto-fonte',{url:u,cod:c});history.replaceState(null,'',location.pathname+location.search)}}catch(_){}})();
 /* Fonte padrão: quem abre o endereço já vê os dados (código PAINEL, só leitura). */
@@ -382,7 +387,7 @@ async function carregar(){
   const st=$('status');
   if(!CFG.url||!CFG.cod){demo=true;DADOS=demoDados();st.dataset.estado='demo';st.textContent='Demonstração';desenhar();return}
   st.dataset.estado='';st.textContent='Atualizando…';
-  alDe=F.de||'';const t0=performance.now();
+  alDe=deBusca();const t0=performance.now();
   // abre na hora com os últimos dados guardados neste aparelho e atualiza por trás
   if(!DADOS){const g=ls.get('iapiloto-painel-ultimo',null);if(g&&g.cod===CFG.cod&&g.url===CFG.url&&(g.de||'')<=alDe&&g.j){DADOS=g.j;PERFIL=g.j.perfil?{perfil:g.j.perfil,redec:g.j.redec}:null;demo=false;st.textContent='Dados de '+new Date(g.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · atualizando…';desenhar()}}
   const ler=async(c)=>{let ult;for(let i=0;i<2;i++){try{const r=await fetch(c.url+(c.url.includes('?')?'&':'?')+'t='+encodeURIComponent(c.cod)+(alDe?'&de='+alDe:'')+'&leve=1&_='+Date.now(),{cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.erro||'resposta inválida');return j}catch(e){ult=e;if(/c[oó]digo/i.test(e.message||''))break;await new Promise(r=>setTimeout(r,1500))}}throw ult};
@@ -418,7 +423,21 @@ function opcoesMun(){const s=$('f-munsel'),ms=F.redec?(REDECS[F.redec]?.[1]||[])
 function filtrados(){
   const D=DADOS,ini=F.de?F.de+' '+(F.das||'00:00'):'',fim=F.ate?F.ate+' '+(F.as||'23:59'):'';
   const quandoM=m=>dataISO(m.data)+' '+(hora(m.hora_atualizacao)||'00:00');
-  const ms=D.missoes.filter(m=>(!ini||quandoM(m)>=ini)&&(!fim||quandoM(m)<=fim)&&(!F.redec||+m.redec===+F.redec)&&(!F.status||m.status===F.status));
+  const ivig=F.vig&&ini?iniVig()+' 00:00':'';
+  const okM=m=>(!F.redec||+m.redec===+F.redec)&&(!F.status||m.status===F.status);
+  let ms=D.missoes.filter(m=>(!ini||quandoM(m)>=ini)&&(!fim||quandoM(m)<=fim)&&okM(m));
+  if(ivig){
+    // situação vigente: missões de dias anteriores que ainda valem
+    //  · mobilização ainda ativa;
+    //  · último boletim de um município que não teve boletim no período (a situação dele continua valendo)
+    const noPer=new Set(ms.map(m=>String(m.missao_id))),antes=D.missoes.filter(m=>quandoM(m)>=ivig&&quandoM(m)<ini&&okM(m));
+    const porId=Object.fromEntries(D.missoes.map(m=>[String(m.missao_id),m])),cand=new Set([...noPer,...antes.map(m=>String(m.missao_id))]);
+    const ult={};for(const u of D.municipios){const id=String(u.missao_id),m=porId[id];if(!cand.has(id)||!m)continue;const k=ID_POR_NOME[norm(u.municipio)];if(!k)continue;
+      const c=quandoM(m)+' '+String(u.recebido_em||'');if(!ult[k]||c>ult[k].c)ult[k]={c,id}}
+    const vig=new Set(antes.filter(m=>m.tipo!=='Informe'&&m.status==='Ativa').map(m=>String(m.missao_id)));
+    Object.values(ult).forEach(x=>{if(!noPer.has(x.id))vig.add(x.id)});
+    ms=ms.concat([...vig].filter(id=>!noPer.has(id)).map(id=>({...porId[id],_vig:true})));
+  }
   const ids=new Set(ms.map(m=>String(m.missao_id)));
   const porM=Object.fromEntries(ms.map(m=>[String(m.missao_id),m]));
   const us=D.municipios.filter(u=>ids.has(String(u.missao_id))).map(u=>({...u,_id:ID_POR_NOME[norm(u.municipio)],_m:porM[String(u.missao_id)]}));
@@ -430,7 +449,17 @@ function filtrados(){
   if(F.oc)os=os.filter(o=>o._aberto);
   // dados dos órgãos e alertas no mesmo recorte de data, hora e REDEC
   const noP=x=>x&&(!ini||x>=ini)&&(!fim||x<=fim);
-  const ls=(D.lancamentos||[]).filter(l=>!(l.tipo==='sisgeo'&&l.extra&&l.extra.classe!==undefined)).map(l=>{const d=dt(l.hora)||dt(l.recebido_em);return{...l,_t:d,_s:d?locStr(d):'',_id:ID_POR_NOME[norm(l.municipio)]}}).filter(l=>l._id&&noP(l._s)&&(!F.redec||+MUN_REDEC[norm(l.municipio)]===+F.redec));
+  const okR=l=>!F.redec||+MUN_REDEC[norm(l.municipio)]===+F.redec;
+  const lsTodos=(D.lancamentos||[]).filter(l=>!(l.tipo==='sisgeo'&&l.extra&&l.extra.classe!==undefined)).map(l=>{const d=dt(l.hora)||dt(l.recebido_em);return{...l,_t:d,_s:d?locStr(d):'',_id:ID_POR_NOME[norm(l.municipio)]}}).filter(l=>l._id&&okR(l));
+  let ls=lsTodos.filter(l=>noP(l._s));
+  if(ivig){
+    // respostas (ajuda humanitária, deslocamentos…): vale a situação mais recente de cada item; segue vigente até ser entregue
+    const chaveR=l=>l._id+'|'+norm((l.extra||{}).categoria||'')+'|'+norm(l.texto||'').replace(/[^a-z0-9]+/g,' ').trim();
+    const ultR={};lsTodos.filter(l=>l.tipo==='resposta'&&l._s>=ivig&&(!fim||l._s<=fim)).forEach(l=>{const k=chaveR(l);if(!ultR[k]||l._t>ultR[k]._t)ultR[k]=l});
+    const respVig=Object.values(ultR).filter(l=>noP(l._s)||!/entreg|cancel|conclu/i.test((l.extra||{}).status||''));
+    const impVig=lsTodos.filter(l=>l.tipo==='imprensa'&&l._s>=ivig&&l._s<ini);
+    ls=ls.filter(l=>l.tipo!=='resposta').concat(respVig,impVig).map(l=>l._s<ini?{...l,_vig:true}:l);
+  }
   const al=(D.alertas||[]).filter(x=>x&&x.t&&!x.erro).map(x=>{const d=dt(x.t);return{...x,_t:d,_s:d?locStr(d):'',_ids:new Set((x.muns||[]).map(n=>ID_POR_NOME[norm(n)]).filter(Boolean))}}).filter(x=>noP(x._s)&&(!F.redec||(x.muns||[]).some(n=>MUN_REDEC[norm(n)]===+F.redec)));
   // ocorrências do SISGEO lançadas no Boletim de Campo (com vínculo opcional a uma saída ou informe de REDEC)
   const ehOcSg=l=>l.tipo==='sisgeo'&&l.extra&&l.extra.classe!==undefined;
@@ -438,7 +467,7 @@ function filtrados(){
     return{id:e.numero||'',evento:e.evento||'',t:l.hora,mun:l.municipio,redec:l.redec,classe:e.classe||'Outro',sub:e.subtipo||'',end:e.endereco||'',lat:e.lat,lon:e.lon,sit:e.situacao||'',vit:+e.vitimas||0,missao:e.missao_id||'',orgao:l.orgao,_t:d,_s:d?locStr(d):'',_id:ID_POR_NOME[norm(l.municipio)]}})
     .filter(x=>x._id&&noP(x._s)&&(!F.redec||+x.redec===+F.redec));
   const est=(D.lancamentos||[]).filter(l=>l.tipo==='energia'&&l.extra&&l.extra.estado).map(l=>{const d=dt(l.hora)||dt(l.recebido_em);return{...l,_t:d,_s:d?locStr(d):''}}).filter(l=>noP(l._s));
-  return{ms,us,os,ls,al,est,sg};
+  return{ms,us,os,ls,al,est,sg,ivig};
 }
 const chave=u=>dataISO(u.data)+' '+hora(u._m?.hora_atualizacao)+' '+String(u.recebido_em||'');
 const rotMis=id=>{const m=(DADOS.missoes||[]).find(x=>String(x.missao_id)===String(id));if(!m)return id||'';return(m.tipo==='Informe'?'Informe':'Mobilização')+' REDEC '+m.redec+' · '+dataBR(dataISO(m.data)).slice(0,5)+(m.vtr?' · '+m.vtr:'')};
@@ -690,14 +719,14 @@ function mapaSVG(A){
   const W=700,k=W/(x1-x0),H=Math.round((y1-y0)*k);const cor=['#fde3d1','#fbc4a0','#e8590c','#7a2c07'];
   const paths=GEO.features.map(f=>{const id=f.properties.id,a=A[id],sel=F.mun===id;const fill=a&&(a.afetado||a.icr.grau)?cor[a.icr.grau]:'#f1f2f4';
     const d=polys(f).map(p=>p.map(r=>'M'+r.map(([x,y])=>((x*kx-x0)*k).toFixed(1)+' '+((y1-y)*k).toFixed(1)).join('L')+'Z').join('')).join('');
-    return`<path d="${d}" fill="${fill}" stroke="${sel?'#111':'#a9b0bb'}" stroke-width="${sel?2:.6}"><title>${esc(f.properties.name)} – IA (piloto)</title></path>`}).join('');
+    return`<path d="${d}" fill="${fill}" stroke="${sel?'#111':'#a9b0bb'}" stroke-width="${sel?2:.6}"><title>${esc(f.properties.name)}</title></path>`}).join('');
   return`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
 }
 function relatorio(){
   if(!ULT){alert('Aguarde os dados carregarem.');return}
   const {R,A}=ULT,sel=F.mun,agora=new Date();
   const lista=Object.entries(A).filter(([id,a])=>(a.afetado||a.icr.grau)&&(!sel||id===sel)).sort((x,y)=>y[1].indice-x[1].indice);
-  const per=(F.de?dataBR(F.de)+(F.das?' às '+F.das:''):'início dos registros')+' até '+(F.ate?dataBR(F.ate)+(F.as?' às '+F.as:''):'agora');
+  const per=(F.de?dataBR(F.de)+(F.das?' às '+F.das:''):'início dos registros')+' até '+(F.ate?dataBR(F.ate)+(F.as?' às '+F.as:''):'agora')+(F.vig&&F.de?' · inclui a situação vigente desde '+dataBR(iniVig()):'');
   const soma=k=>lista.reduce((s,[,a])=>s+a.f[k],0),n=indicadorNR(Object.values(A).filter(a=>a.afetado||a.icr.grau));
   const X=linhasMonit(R);
   const kp=[['Municípios afetados',lista.filter(([,a])=>a.afetado).length],['Grau G3 · G2 · G1',[3,2,1].map(g=>lista.filter(([,a])=>a.icr.grau===g).length).join(' · ')],['Indicador pela escala',n.nr?'NR '+n.nr:'< NR 2'],['Alertas e alarmes',X.al.length],
@@ -780,6 +809,9 @@ function barras(el,lin,acento){const mx=Math.max(1,...lin.map(l=>l[1]));$(el).in
 function desenhar(){
   if(!DADOS||!GEO)return;
   $('aviso-demo').hidden=!demo;selo();
+  {const R0=filtrados(),nM=R0.ms.filter(m=>m._vig),nAt=nM.filter(m=>m.status==='Ativa'&&m.tipo!=='Informe').length,nMun=new Set(R0.us.filter(u=>u._m&&u._m._vig).map(u=>u._id)).size,nR=R0.ls.filter(l=>l._vig&&l.tipo==='resposta').length,nI=R0.ls.filter(l=>l._vig&&l.tipo==='imprensa').length,av=$('aviso-vig');
+    const p=[nMun&&nMun+' município(s) pelo último boletim',nAt&&nAt+' missão(ões) ainda ativa(s)',nR&&nR+' ajuda(s) ou resposta(s) ainda não entregue(s)',nI&&nI+' reportagem(ns) do evento'].filter(Boolean);
+    av.hidden=!(F.vig&&R0.ivig&&p.length);if(!av.hidden)av.innerHTML='<b>Situação vigente.</b> Além do período escolhido, o painel inclui o que segue valendo desde '+dataBR(R0.ivig.slice(0,10)).slice(0,5)+': '+p.join(', ')+'. Cada item mostra a data do último registro. Desmarque “Situação vigente” para ver só o período.'}
   $('rodape-fonte').textContent=demo?'Fonte: dados de demonstração (fictícios)':'Fonte: Boletim de Campo (REDECs, CEMADEN-RJ, CGREE, CESTAD, FE-SEDEC) e alertas da FE-SEDEC';
   const R=filtrados(),A=agregar(R,DADOS.linha_tempo||[]);
   let {ms,us,os}=R;
@@ -792,7 +824,7 @@ function desenhar(){
   const soma=k=>lista.reduce((s,a)=>s+a.f[k],0);
   const pend=osSel.filter(o=>o._aberto),pendA=pend.filter(o=>o.gravidade==='Alta').length;
   const ativas=msSel.filter(m=>m.status==='Ativa'),infs=msSel.filter(m=>m.tipo==='Informe');
-  $('kpis').innerHTML=kpi('Missões ativas',fmt(ativas.length),`${fmt(msSel.length-infs.length)} no período · ${fmt(infs.length)} informe(s) de município`,'kpi--destaque')+kpi('Municípios afetados',fmt(lista.length),`em ${new Set(lista.map(a=>a.redec)).size} REDEC(s)`)+kpi('Desabrigados',fmt(soma('desabrigados')),'último boletim de cada município')+kpi('Desalojados',fmt(soma('desalojados')),'último boletim de cada município')+kpi('Óbitos',fmt(soma('obitos')),'informados em campo',soma('obitos')?'kpi--critico':'')+kpi('Grau ICR (G3 · G2 · G1)',[3,2,1].map(g=>lista.filter(a=>a.icr.grau===g).length).join(' · '),`${fmt(lista.filter(a=>a.icr.seG3).length)} com SE/ECP informada`,lista.some(a=>a.icr.grau===3)?'kpi--critico':'kpi--destaque')+(()=>{const n=indicadorNR(Object.values(A));return kpi('Indicador de NR (escala)',n.nr?'NR '+n.nr:'—',n.nr?NR_NOME[n.nr]+' · só um dos indicadores':'abaixo dos indicadores de NR 2')})()+kpi('Ocorrências em aberto',fmt(pend.length),`${fmt(pendA)} de maior impacto · conforme o último boletim`,pendA?'kpi--critico':'')
+  $('kpis').innerHTML=kpi('Missões ativas',fmt(ativas.length),`${fmt(msSel.filter(m=>!m._vig).length-infs.filter(m=>!m._vig).length)} no período · ${fmt(infs.length)} informe(s) de município`,'kpi--destaque')+kpi('Municípios afetados',fmt(lista.length),`em ${new Set(lista.map(a=>a.redec)).size} REDEC(s)`)+kpi('Desabrigados',fmt(soma('desabrigados')),'último boletim de cada município')+kpi('Desalojados',fmt(soma('desalojados')),'último boletim de cada município')+kpi('Óbitos',fmt(soma('obitos')),'informados em campo',soma('obitos')?'kpi--critico':'')+kpi('Grau ICR (G3 · G2 · G1)',[3,2,1].map(g=>lista.filter(a=>a.icr.grau===g).length).join(' · '),`${fmt(lista.filter(a=>a.icr.seG3).length)} com SE/ECP informada`,lista.some(a=>a.icr.grau===3)?'kpi--critico':'kpi--destaque')+(()=>{const n=indicadorNR(Object.values(A));return kpi('Indicador de NR (escala)',n.nr?'NR '+n.nr:'—',n.nr?NR_NOME[n.nr]+' · só um dos indicadores':'abaixo dos indicadores de NR 2')})()+kpi('Ocorrências em aberto',fmt(pend.length),`${fmt(pendA)} de maior impacto · conforme o último boletim`,pendA?'kpi--critico':'')
     +(()=>{const sgK=sel?R.sg.filter(x=>x._id===sel):R.sg,c=k=>sgK.filter(x=>SG_GRUPO(x.classe)===k).length;
       return kpi('Ocorrências SISGEO',fmt(sgK.length),sgK.length?`${c('agua')} alagamento/inundação · ${c('massa')} deslizamento/desabamento · ${c('arvore')} árvore`:'nada no recorte',sgK.some(x=>x.classe==='Inundação'||x.classe==='Deslizamento')?'kpi--critico':sgK.length?'kpi--destaque':'')})()
     +kpi('Alertas e alarmes',fmt(alSel.length),alSel.length?['SMS (IDAP)','Sirenes','Cell Broadcast'].map(t=>[t,alSel.filter(x=>x.tipo===t).length]).filter(x=>x[1]).map(x=>x[1]+' '+(x[0]==='SMS (IDAP)'?'SMS':x[0]==='Sirenes'?'acionamento(s) de sirene'+(()=>{const n=alSel.filter(y=>y.tipo==='Sirenes').reduce((q,y)=>q+(qtdSirenes(y)||0),0);return n?' ('+n+' sirenes/estações)':''})():'cell broadcast')).join(' · '):'FE-SEDEC · nenhum no recorte',alSel.some(x=>x.grau===3)?'kpi--critico':alSel.length?'kpi--destaque':'')
@@ -816,7 +848,7 @@ function desenhar(){
   // equipes
   const ord=msSel.slice().sort((a,b)=>(a.status!=='Ativa')-(b.status!=='Ativa')||(dataISO(b.data)+hora(b.hora_atualizacao)).localeCompare(dataISO(a.data)+hora(a.hora_atualizacao)));
   $('equipes').innerHTML=ord.length?ord.map(m=>{const mu=us.filter(u=>String(u.missao_id)===String(m.missao_id)).map(u=>u.municipio+(u.bairro?' – '+u.bairro:'')).join('; ')||m.destino||'—';
-    return`<article class="equipe ${m.status==='Ativa'?'':'encerrada'}"><h3>REDEC ${esc(m.redec)} – ${esc(m.redec_nome||REDECS[m.redec]?.[0]||'')} <span class="chip ${m.tipo==='Informe'?'chip--atencao':m.status==='Ativa'?'chip--ok':'chip--neutro'}">${esc(m.tipo==='Informe'?'Informe de município':m.status||'—')}</span></h3>
+    return`<article class="equipe ${m.status==='Ativa'?'':'encerrada'}"><h3>REDEC ${esc(m.redec)} – ${esc(m.redec_nome||REDECS[m.redec]?.[0]||'')} <span class="chip ${m.tipo==='Informe'?'chip--atencao':m.status==='Ativa'?'chip--ok':'chip--neutro'}">${esc(m.tipo==='Informe'?'Informe de município':m.status||'—')}</span>${m._vig?`<span class="chip chip--neutro" title="Registro de dia anterior que segue valendo na situação vigente">vigente · de ${dataBR(dataISO(m.data)).slice(0,5)}</span>`:""}</h3>
     <div class="meta">${m.tipo==='Informe'?'📨 Boletim recebido do município':`🚨 ${esc(m.vtr||'—')} · 👥 ${esc(m.equipe||'—')}`}<br>📍 ${esc(mu)}<br>⏰ Atualização ${esc(hora(m.hora_atualizacao)||'—')} · ${esc(dataBR(dataISO(m.data)))}${m.operador?' · enviado por '+esc(m.operador):''}</div>
     <p class="atual">${esc(m.situacao_atual||(m.tipo==='Informe'?'':'Sem situação atual informada.'))}</p>${(()=>{const v=R.sg.filter(x=>String(misDaOc(x))===String(m.missao_id)),cit=[m.sisgeo_evento?'evento '+m.sisgeo_evento:'',m.sisgeo_ocorrencia?'ocorrência '+m.sisgeo_ocorrencia:''].filter(Boolean).join(' · ');
       return v.length||cit||/^sim/i.test(m.sisgeo_vinculado||'')?`<p class="dica" style="margin:0 0 6px">📋 Vinculada ao SISGEO${cit?': '+esc(cit):''}${v.length?' — '+v.map(x=>esc(x.classe+(x.id?' '+x.id:''))).join(' · '):''}</p>`:''})()}${(()=>{const bol=m.boletim||(PUBLICO||PERFIL?.perfil==='PAINEL'?'':(DADOS.municipios.find(u=>String(u.missao_id)===String(m.missao_id)&&u.texto_original)||{}).texto_original||'');return bol?`<details><summary>Ver boletim completo</summary><pre>${esc(bol)}</pre></details>`:''})()}</article>`}).join(''):'<div class="vazio">Nenhuma missão no recorte.</div>';
@@ -860,13 +892,17 @@ $('f-redec').innerHTML='<option value="">Todas</option>'+Object.keys(REDECS).map
 $('f-redec').onchange=e=>{F.redec=e.target.value;if(F.mun&&F.redec&&String(MUN_REDEC[norm(NOME_POR_ID[F.mun])])!==String(F.redec))F.mun=null;desenhar()};
 $('f-munsel').onchange=e=>{F.mun=e.target.value||null;desenhar();if(F.mun&&camada){const l=[];camada.eachLayer(x=>{if(x.feature.properties.id===F.mun)l.push(x)});if(l[0])mapa.fitBounds(l[0].getBounds(),{maxZoom:10,padding:[20,20]})}};
 for(const [k,id] of [['de','f-de'],['ate','f-ate'],['das','f-das'],['as','f-as']])$(id).onchange=e=>{F[k]=e.target.value;if(k==='de'||k==='ate')document.querySelectorAll('#f-periodo button').forEach(b=>b.setAttribute('aria-pressed','false'));desenhar();recarregarSe()};
-function recarregarSe(){if(demo||!DADOS)return;if(alDe&&(!F.de||F.de<alDe))carregar()}
+function recarregarSe(){if(demo||!DADOS)return;const d=deBusca();if(alDe&&(!d||d<alDe))carregar()}
+// início da janela da situação vigente (VIG_DIAS antes do início do período) e a data pedida à planilha
+function iniVig(){if(!F.de)return'';const d=new Date(F.de+'T12:00');d.setDate(d.getDate()-VIG_DIAS);return isoLocal(d)}
+function deBusca(){return F.vig&&F.de?iniVig():(F.de||'')}
 periodo('7');
 $('f-status').onchange=e=>{F.status=e.target.value;desenhar()};
 $('f-oc').onchange=e=>{F.oc=e.target.value;desenhar()};
+$('f-vig').onchange=e=>{F.vig=e.target.checked;desenhar();recarregarSe()};
 $('c-pontos').onchange=e=>{F.pontos=e.target.checked;desenhar()};
 $('c-vtr').onchange=e=>{F.vtr=e.target.checked;desenhar()};
-$('f-limpar').onclick=()=>{Object.assign(F,{redec:'',status:'',oc:'',mun:null,das:'',as:''});$('f-redec').value=$('f-status').value=$('f-oc').value=$('f-das').value=$('f-as').value='';periodo('7');mapa?.fitBounds(limites,{padding:[8,8]});desenhar()};
+$('f-limpar').onclick=()=>{Object.assign(F,{vig:true,redec:'',status:'',oc:'',mun:null,das:'',as:''});$('f-vig').checked=true;$('f-redec').value=$('f-status').value=$('f-oc').value=$('f-das').value=$('f-as').value='';periodo('7');mapa?.fitBounds(limites,{padding:[8,8]});desenhar()};
 if(!PUBLICO){$('cf-url').value=CFG.url;$('cf-cod').value=CFG.cod}
 $('cf-salvar').onclick=()=>{CFG={url:$('cf-url').value.trim(),cod:$('cf-cod').value.trim()};PUBLICO=!CFG.url||!CFG.cod;ls.set('iapiloto-fonte',PUBLICO?{url:'',cod:''}:CFG);if(PUBLICO)CFG=Object.assign({},FONTE_PADRAO);$('cf-msg').textContent=CFG.url?'Conectando…':'Informe o endereço e o código.';carregar().then(()=>{if(!demo)$('cf-msg').textContent='Conectado. Os dados se atualizam a cada 5 minutos.'})};
 $('b-atualizar').onclick=()=>carregar();

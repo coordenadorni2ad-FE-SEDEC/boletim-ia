@@ -55,6 +55,7 @@ Os tipos saem do **perfil do código** na aba ACESSO (o IA.gs procura "CEMADEN",
 ### Regras do registro
 
 - **Informe de município** é registro e conhecimento: não entra em "Saída em andamento". Só a mobilização operacional fica em andamento.
+- **Situação vigente (painel e relatório em PDF, ligada por padrão).** Além do período escolhido, o painel inclui o que segue valendo dos 14 dias anteriores ao início do período: a última situação de cada município que não teve boletim no período, missões ainda ativas, ajudas e respostas ainda não entregues (vale a situação mais recente de cada item) e as reportagens do evento. Leituras de rio, chuva, energia, SISGEO e alertas continuam só do período. Cada item mostra a data do último registro, e desmarcar "Situação vigente" volta ao recorte só do período.
 - **Mobilização = REDEC + data + VTR + município.** A mesma VTR em municípios diferentes no mesmo dia gera missões diferentes. Se já houver saída ativa igual, o app pergunta se é nova saída ou atualização.
 
 ## Modelos e limites (Groq, plano gratuito)
