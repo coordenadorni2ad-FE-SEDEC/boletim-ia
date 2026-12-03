@@ -5,11 +5,9 @@
  * no Apps Script da planilha "Boletim de Campo – IA (piloto)".
  * Não usar na planilha de produção.
  *
- * Mudanças no código copiado: renomear  function doPost(e)  para  function doPost_base(e)
- *                           e renomear  function doGet(e)   para  function doGet_base(e)
+ * Única mudança no código copiado: renomear  function doPost(e)
+ *                                       para  function doPost_base(e)
  * O doPost abaixo atende a IA e repassa todo o resto para o doPost_base.
- * O doGet abaixo repassa a leitura para o doGet_base e, no perfil PAINEL (visão pública),
- * tira o nome do operador e da equipe antes de responder.
  *
  * Propriedades do script (Configurações do projeto ▸ Propriedades do script):
  *   GROQ_API_KEY   (obrigatória)  chave criada em console.groq.com/keys
@@ -42,26 +40,6 @@ function doPost(e) {
   if (b && b.acao === 'ia_status') return iaJson_(iaStatus_(b));
   if (typeof doPost_base === 'function') return doPost_base(e);
   return iaJson_({ ok: false, erro: 'Falta o código base: renomeie o doPost do Code-BoletimDeCampo.gs para doPost_base.' });
-}
-
-function doGet(e) {
-  if (typeof doGet_base !== 'function') return iaJson_({ ok: false, erro: 'Falta o código base: renomeie o doGet do Code-BoletimDeCampo.gs para doGet_base.' });
-  var out = doGet_base(e);
-  try {
-    var j = JSON.parse(out.getContent());
-    if (!j || j.perfil !== 'PAINEL') return out;
-    (j.missoes || []).forEach(function (m) { m.operador = ''; if (m.equipe) m.equipe = 'restrito'; m.boletim = iaSemNomes_(m.boletim); m.situacao_atual = iaSemNomes_(m.situacao_atual); });
-    (j.municipios || []).forEach(function (m) { m.texto_original = iaSemNomes_(m.texto_original); m.situacao_operacional = iaSemNomes_(m.situacao_operacional); });
-    (j.linha_tempo || []).forEach(function (l) { l.texto = iaSemNomes_(l.texto); });
-    (j.lancamentos || []).forEach(function (l) { l.operador = ''; });
-    return ContentService.createTextOutput(JSON.stringify(j)).setMimeType(ContentService.MimeType.JSON);
-  } catch (err) { return out; } // resposta que não é JSON segue como veio
-}
-
-// Visão pública: tira nomes e telefones das linhas de equipe, ponto focal, militar empenhado e operador.
-function iaSemNomes_(t) {
-  if (typeof t !== 'string' || !t) return t;
-  return t.replace(/((?:equipe|ponto focal[^:\n]*|militar(?:es)? empenhad[oa]s?|operador|enviado por|respons[aá]vel|contato)\s*\*?:\*?)[ \t]*[^.\n]+/gi, '$1 restrito').replace(/\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4}/g, '(telefone restrito)');
 }
 
 function iaJson_(o) {
