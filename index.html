@@ -75,7 +75,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 "IBM Plex Mono",
 #toast.on{opacity:1}
 :focus-visible{outline:2px solid #e8590c;outline-offset:2px}
 #b-tema .ic-sol{display:none}:root[data-escuro] #b-tema .ic-sol{display:block}:root[data-escuro] #b-tema .ic-lua{display:none}
-@media(max-width:380px){.topo .icone{min-width:40px}.topo{gap:6px}}
+@media(max-width:380px){.topo .icone{min-width:40px}.topo .icone.rot{display:flex;align-items:center;padding:0 12px;font:inherit;font-size:14.5px;font-weight:600}@media(max-width:420px){.topo .icone.rot{padding:0 6px;font-size:13.5px}.topo .icone{min-width:36px}.topo{gap:5px}}.topo{gap:6px}}
 .perfil-bar{flex:none;background:var(--acento-suave);color:var(--texto);font-size:14px;padding:7px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--borda);line-height:1.35}.perfil-bar small{display:block;font-size:12.5px;color:var(--texto2)}
 .perfil-bar b{font-weight:700}.perfil-bar.sem{background:var(--sup2);color:var(--texto2)}
 .perfil-bar button{float:right;border:0;background:none;color:var(--acento);font-weight:600;cursor:pointer;min-height:32px;padding:0 4px}
@@ -107,7 +107,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 "IBM Plex Mono",
   <div class="t"><b>Boletim de Campo</b><small id="t2">SECRETARIA DE ESTADO DE DEFESA CIVIL - RJ</small><span class="pill" id="sinc" hidden></span><span class="piloto">✨ IA · PILOTO</span></div>
   <a class="icone ir" id="b-painel" href="painel/" target="_blank" rel="noopener" aria-label="Abrir o Painel Situacional" title="Painel Situacional"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h2v16h16v2H3zm4 10h3v5H7zm5-5h3v10h-3zm5 3h3v7h-3z"/></svg><span>Painel</span></a>
   <button class="icone" id="b-tema" aria-label="Alternar modo claro ou escuro" title="Modo claro ou escuro"><svg class="ic-lua" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="ic-sol" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
-  <button class="icone" id="b-menu" aria-label="Menu"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
+  <button class="icone rot" id="b-menu">Menu</button>
 </header>
 <div class="perfil-bar" id="perfil-bar"></div>
 <main id="main" aria-live="polite"></main>
@@ -404,7 +404,7 @@ let ocupado=false;
 const pendentes=()=>S.atq.length+S.rs.filter(r=>r.rev>(r.srev||0)).length+S.del.length+S.ls.filter(r=>r.rev>(r.srev||0)).length+S.lsDel.length;
 async function sync(manual){
   if(ocupado)return;
-  if(!S.cfg.url||!S.cfg.token){if(manual)toast('Configure a planilha no menu ☰');topo();return}
+  if(!S.cfg.url||!S.cfg.token){if(manual)toast('Configure a planilha no Menu');topo();return}
   const sujas=S.rs.filter(r=>r.rev>(r.srev||0)),sujasL=S.ls.filter(r=>r.rev>(r.srev||0));
   if(!sujas.length&&!S.del.length&&!sujasL.length&&!S.lsDel.length&&!S.atq.length){if(manual)toast('Tudo já está na planilha');topo();return}
   if(!navigator.onLine){if(manual)toast('Sem internet: fica na fila e sobe sozinho depois');topo();return}
@@ -647,7 +647,7 @@ function listaRegistros(){const E=ED5;
     <p class="dica" style="margin:2px 0 6px">${esc(r.situacao)}${r.operador?' · enviado por '+esc(r.operador):''}</p>
     <div class="acoes"><button class="b pri" data-a="reg-abrir" data-id="${esc(r.id)}">✏️ Corrigir</button>${r.tipo!=='Informe'&&r.status!=='Encerrada'?`<button class="b" data-a="reg-atualizar" data-id="${esc(r.id)}">➕ Atualizar</button>`:''}${E.ativas?`<button class="b" data-a="reg-encerrar" data-id="${esc(r.id)}">✅ Encerrar</button>`:''}<button class="b" data-a="reg-copiar" data-id="${esc(r.id)}">📋 Copiar</button>${E.ativas?'':`<button class="b" data-a="reg-excluir" data-id="${esc(r.id)}">🗑️ Excluir</button>`}</div></div>`).join('')}
 async function carregarRegistros(){if(!ED5)return;
-  if(!S.cfg.url||!S.cfg.token){ED5.erro='Configure a planilha no menu ☰.';render();return}
+  if(!S.cfg.url||!S.cfg.token){ED5.erro='Configure a planilha no Menu.';render();return}
   if(!navigator.onLine){ED5.erro='Sem internet: esta lista vem da planilha.';render();return}
   ED5.carregando=true;ED5.erro='';render();
   try{const j=await getJ(Object.assign({so:'registros',dias:ED5.dias},ED5.redec?{redec:ED5.redec}:{}));
@@ -723,7 +723,7 @@ function ctxIA(r,horaFato){const rd=String(S.cfg.redec||(r&&r.redec)||''),c={hoj
   return c}
 const erroIA=(m,codigo,espera)=>Object.assign(new Error(m),{codigo,espera:espera||0});
 async function chamarIA1(modo,texto,ctx){
-  if(!S.cfg.url||!S.cfg.token)throw erroIA('Configure a planilha piloto e o código no menu ☰','config');
+  if(!S.cfg.url||!S.cfg.token)throw erroIA('Configure a planilha piloto e o código no Menu','config');
   if(!navigator.onLine)throw erroIA('Sem internet','rede');
   const p=privar(texto),ac=new AbortController(),tm=setTimeout(()=>ac.abort(),IA_TEMPO),t0=Date.now();let j;
   try{const r=await fetch(S.cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},signal:ac.signal,
@@ -1344,7 +1344,7 @@ function lerColadoApp(t){
   if(ehAdm()&&ehBoletim(t)){ED=ler(t);render();return}
   if(ehOrgao()&&ehBoletim(t)){toast('Isso é um boletim de REDEC. O código do '+nomeOrgao()+' lança só os dados do órgão.');return}
   const itens=lerTabelaEnergia(t)||lerTabelaSisgeo(t)||lerDados(t);
-  if(!itens.length){if(ehAdm()){ED=ler(t);render();return}toast(itens.ignoradas?'Nenhuma linha de alagamento, inundação, deslizamento, desabamento ou árvore no texto colado.':'Não encontrei dados. Use o prompt do '+nomeOrgao()+' (menu ☰), que termina com o bloco #DADOS.');return}
+  if(!itens.length){if(ehAdm()){ED=ler(t);render();return}toast(itens.ignoradas?'Nenhuma linha de alagamento, inundação, deslizamento, desabamento ou árvore no texto colado.':'Não encontrei dados. Toque em ✨ Estruturar para a IA ler o texto.');return}
   ED2={itens,ignoradas:itens.ignoradas||0};render();
   if(itens.some(x=>x.tipo==='sisgeo'))carregarMissoes().then(()=>{if(ED2){ED2.itens.forEach(x=>{if(x.tipo==='sisgeo'&&x.municipio)autoVinculo(x)});telaConfOrg()}});
 }
@@ -1547,7 +1547,7 @@ function confirmarAt(){const E=ED3;
   const rm=REDEC_DE(E.municipio);if(S.cfg.perfil==='REDEC'&&String(rm)!==String(S.cfg.redec)){toast(E.municipio+' não é da sua REDEC');return}
   S.atq.push({id:uid(),municipio:E.municipio,data:E.data});
   S.rs.forEach(r=>{if(r.mun===E.municipio&&r.data===E.data)r.atend='Sim'}); // a cópia deste aparelho também fica "Sim"
-  ED3=null;salvar();render();toast(S.cfg.url?(navigator.onLine?'Enviando…':'Sem sinal: fica na fila'):'Configure a planilha no menu ☰');sync(false);
+  ED3=null;salvar();render();toast(S.cfg.url?(navigator.onLine?'Enviando…':'Sem sinal: fica na fila'):'Configure a planilha no Menu');sync(false);
 }
 
 /* ---------- eventos ---------- */
@@ -1611,7 +1611,7 @@ function editarCampo(e){if(e.target.dataset?.ci!==undefined){editarOrg(e);return
 document.addEventListener('input',editarCampo);document.addEventListener('change',editarCampo);
 // arquivo CSV: lê como UTF-8; se vier do Excel (acentos quebrados), relê em Windows-1252
 document.addEventListener('change',e=>{if(e.target.id!=='arq-csv')return;const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
-  if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){folha(`<h2>PDF não dá para ler direto</h2><p>O PDF não guarda a tabela como tabela, e os números podem se misturar entre municípios. Faça assim:</p><ol class="lt"><li>Abra a sua IA e cole o <b>prompt da CGREE</b> (menu ☰).</li><li>Anexe o PDF e peça os dados.</li><li>Cole a resposta aqui e confira.</li></ol><div class="acoes"><button class="b pri" data-a="prompt-org" data-p="CGREE">🤖 Copiar o prompt da CGREE</button><button class="b" data-a="fechar">Fechar</button></div>`);return}
+  if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){folha(`<h2>PDF não dá para ler direto</h2><p>O PDF não guarda a tabela como tabela, e os números podem se misturar entre municípios. Faça assim:</p><ol class="lt"><li>Abra a sua IA e cole o <b>prompt da CGREE</b> (botão abaixo).</li><li>Anexe o PDF e peça os dados.</li><li>Cole a resposta aqui e confira.</li></ol><div class="acoes"><button class="b pri" data-a="prompt-org" data-p="CGREE">🤖 Copiar o prompt da CGREE</button><button class="b" data-a="fechar">Fechar</button></div>`);return}
   if(/\.xls$/i.test(f.name)){toast('Formato antigo do Excel (.xls): salve como .xlsx ou CSV e abra de novo');return}
   if(/\.xlsx$/i.test(f.name)){lerXlsx(f).then(t=>{($('ia-texto')||$('colar')).value=t;toast(f.name+': '+(t.split('\n').length-1)+' linha(s)');lerColadoApp(t)}).catch(err=>toast('Não foi possível ler a planilha: '+(err.message||err)));return}
   const ler=enc=>new Promise((ok,erro)=>{const r=new FileReader();r.onload=()=>ok(String(r.result||''));r.onerror=erro;r.readAsText(f,enc)});
