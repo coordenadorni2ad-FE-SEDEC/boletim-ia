@@ -541,13 +541,13 @@ function chipsEq(g){const a=g.a,f=a.f||{},c=[],G=a.icr?.grau||0;
   if(g.ativa)c.push(['EQUIPE EM CAMPO','ok']);else if(g.resp)c.push(['RESPOSTA EM CURSO','ok']);
   if(!c.length&&g.faixa==='a')c.push(['MONITORANDO','atencao']);
   return c.slice(0,3).map(([t,k])=>`<span class="chip chip--${k}">${esc(t)}</span>`).join('')}
-function cartaoMun(g,rot){const n=g.L.length,u=g.ult,bol=u.boletim||(PUBLICO||PERFIL?.perfil==='PAINEL'?'':(DADOS.municipios.find(x=>String(x.missao_id)===String(u.missao_id)&&x.texto_original)||{}).texto_original||'');
-  return`<article class="eqm eqm--${g.faixa} f-${g.faixa}"><header><button class="eqm__nome" data-ir-mun="${esc(g.id)}" title="Abrir a ficha do município">${esc(g.nome)}</button><span class="eqm__n">${n} ${n>1?'boletins':'boletim'} ${rot}</span></header>
+function cartaoMun(g,rot){const n=g.L.filter(m=>!m._vig).length,u=g.ult,bol=u.boletim||(PUBLICO||PERFIL?.perfil==='PAINEL'?'':(DADOS.municipios.find(x=>String(x.missao_id)===String(u.missao_id)&&x.texto_original)||{}).texto_original||'');
+  return`<article class="eqm eqm--${g.faixa} f-${g.faixa}"><header><button class="eqm__nome" data-ir-mun="${esc(g.id)}" title="Abrir a ficha do município">${esc(g.nome)}</button><span class="eqm__n">${n?n+' '+(n>1?'boletins':'boletim')+' '+rot:'último de '+esc(dataBR(dataISO(g.ult.data)).slice(0,5))}</span></header>
   <div class="eqm__sub">REDEC ${esc(g.redec)} · ${esc(REDECS[g.redec]?.[0]||'')}${g.ativa?` · 🚨 ${esc(g.ativa.vtr||'equipe')} em campo`:g.ult.tipo==='Informe'?' · 📨 informe do município':g.ult.status==='Encerrada'?' · equipe já retornou':''}</div>
   <div class="eqm__chips">${chipsEq(g)}</div>
   <p class="eqm__txt">${esc(u.situacao_atual||'Sem situação informada.')}</p>
   <details data-eq-det="${esc(g.id)}"${EQ.abertos[g.id]?' open':''}><summary><span>Último: ${esc(hora(u.hora_atualizacao)||'—')} · ${esc(dataBR(dataISO(u.data)).slice(0,5))}</span><span class="eqm__ver">Ver linha do tempo</span></summary><ol class="eqm__lt">${linhaMun(g)||'<li>Sem linha do tempo.</li>'}</ol>${bol?`<details style="margin-top:6px"><summary><span class="eqm__ver">Ver boletim completo</span></summary><pre>${esc(bol)}</pre></details>`:''}</details></article>`}
-function listaMun(G){return`<ul class="eq-lista">${G.map(g=>`<li class="f-${g.faixa}"><span><button class="eqm__nome" style="font-size:15px" data-ir-mun="${esc(g.id)}">${esc(g.nome)}</button> &nbsp;${esc(g.ult.situacao_atual||'Boletim recebido, sem novidades.')}</span><small>${esc(hora(g.ult.hora_atualizacao)||'—')} · ${esc(dataBR(dataISO(g.ult.data)).slice(0,5))} · REDEC ${esc(g.redec)}${g.faixa==='e'?' · missão encerrada':''}</small></li>`).join('')}</ul>`}
+function listaMun(G){return`<ul class="eq-lista">${G.map(g=>`<li class="f-${g.faixa}"><span><button class="eqm__nome" style="font-size:15px" data-ir-mun="${esc(g.id)}">${esc(g.nome)}</button> &nbsp;${esc(g.ult.situacao_atual||'Boletim recebido, sem novidades.')}</span><small>${esc(hora(g.ult.hora_atualizacao)||'—')} · ${esc(dataBR(dataISO(g.ult.data)).slice(0,5))} · REDEC ${esc(g.redec)}${g.faixa==='e'?' · missão encerrada':''}</small>${g.faixa==='e'&&(g.a.icr?.grau||0)>=2?`<span class="eqm__chips" style="grid-column:2;margin:2px 0 0">${chipsEq(g)}</span>`:''}</li>`).join('')}</ul>`}
 function desenharEquipes(msSel,us,A,R){const el=$('equipes');
   if(EQ.todos){el.innerHTML=`<p style="margin:0 0 12px"><button class="eq-link" data-eq-todos>← Voltar à visão por município</button></p><div class="equipes">${cartoesAntigos(msSel,us,R)}</div>`;return}
   const porMun={};
@@ -555,8 +555,8 @@ function desenharEquipes(msSel,us,A,R){const el=$('equipes');
   const grupos=Object.entries(porMun).map(([id,L])=>{L.sort((a,b)=>qmEq(b).localeCompare(qmEq(a)));const a=A[id]||{f:{},icr:{grau:0},pend:0,oc:[]},f=a.f||{},ult=L[0],G=a.icr?.grau||0;
     const ativa=L.find(m=>m.tipo!=='Informe'&&m.status==='Ativa');
     // Prioridade: grau 2 ou 3 da Matriz ICR, ocorrência de maior impacto ou isolamento em aberto, óbito ou desaparecido
-    const prio=G>=2||(f.alta||0)>0||(f.isolamento||0)>0||(f.obitos||0)>0||(f.desaparecidos||0)>0;
-    const enc=!prio&&!ativa&&ult.tipo!=='Informe'&&ult.status==='Encerrada';
+    const enc=!ativa&&ult.tipo!=='Informe'&&ult.status==='Encerrada';
+    const prio=!enc&&(G>=2||(f.alta||0)>0||(f.isolamento||0)>0||(f.obitos||0)>0||(f.desaparecidos||0)>0);
     // resposta em curso: o último fato do município fala de ação em andamento (apoio, limpeza, desobstrução…), sem dizer que terminou
     const ultFato=[String(ult.situacao_atual||''),...(DADOS.linha_tempo||[]).filter(l=>String(l.missao_id)===String(ult.missao_id)).sort((x,y)=>(dataISO(y.data)+hora(y.hora)).localeCompare(dataISO(x.data)+hora(x.hora))).slice(0,1).map(l=>String(l.texto||''))].join(' ');
     const resp=!ativa&&RESP_CURSO.test(ultFato)&&!/conclu[ií]d|finaliz|encerrad|sem novidade/i.test(ultFato);
