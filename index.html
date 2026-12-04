@@ -140,7 +140,15 @@ const cabMun=m=>m.muns.length?m.muns.map(munCab).join('; '):val(m.destino);
 const horaAtual=m=>m.entries.length?m.entries[m.entries.length-1].hora:m.saida;
 const junta=(a,b)=>a+(b?'. '+String(b).replace(/[.\s]+$/,''):'');
 const REDEC_DE=nome=>(TODOS.find(([n])=>norm(n)===norm(nome))||[])[1]||'';
-function seNorm(v){const n=norm(v);if(!n.trim()||/nao informad|sem informac|a confirmar|\[?confirmar/.test(n))return'';if(/nivel\s*(2|ii|dois)\b/.test(n))return'Sim – SE Nível II';if(/nivel\s*(1|i|um)\b/.test(n))return'Sim – SE Nível I';if(/avalia|estud|analis/.test(n))return'Em avaliação';if(/^\s*(nao|sem|n\/a)\b|nao (ha|vai|pretende|tem)/.test(n))return'Não';if(/^\s*sim|decret|pretende|vai|inten/.test(n))return'Sim';return cap(v.trim())}
+function seNorm(v){const n=norm(v);if(!n.trim()||/nao informad|sem informac|a confirmar|\[?confirmar/.test(n))return'';
+  const nv=/nivel\s*(2|ii|dois)\b/.test(n)?' – SE Nível II':/nivel\s*(1|i|um)\b/.test(n)?' – SE Nível I':'';
+  if(/desist|nao vai mais|voltou atras|revog/.test(n))return'Desistiu';
+  if(/^decretad|decretou|decreto (n\b|no\b|n[o°º]|numero|municipal|publicad)|publicou o decreto|ja decret/.test(n))return'Decretada'+nv;
+  if(/avalia|estud|analis|pretende|intencao|vai decretar|deve decretar|pode decretar/.test(n))return'Em avaliação';
+  if(/^\s*(nao|sem|n\/a)\b|nao (ha|vai|pretende|tem)|^(no momento|por enquanto|ainda),? nao\b/.test(n))return'Não';
+  if(/^\s*sim|decret|nivel/.test(n))return'Sim'+nv;return cap(v.trim())}
+// SE decretada (para o acompanhamento documental): diz que decretou, ou tem nº de decreto e não desistiu
+const seDecretada=R=>/^decretad/i.test(R.se||'')||!!(String(R.seDec||'').trim()&&!/desist|^n[aã]o|avalia/i.test(R.se||''));
 function simNao(v){const n=norm(v).trim();if(!n||/nao informad|sem informac|a confirmar|\[?confirmar/.test(n))return'';if(/^(nao|sem|n\/a)\b|nao (ha|vai|pretende|solicit)/.test(n))return'Não';if(/avalia|levantamento|analis/.test(n))return'Em avaliação';if(/^sim\b|solicit|precis/.test(n))return'Sim';return cap(v.trim())}
 const ROTULOS=[[/^evento|^tipo de evento|^natureza/,'evento'],[/^cenario/,'cenario'],[/^status\b/,'sitOp'],[/^munic/,'mun'],[/^(data)\b/,'data'],[/^(hora|horario)/,'hora'],[/cobrade|tipo de desastre|^evento|^desastre|^ocorrencia principal/,'cobrade'],[/(locais|bairros|localidades|areas|regioes|pontos)\s+(afetad|atingid)|^local(idade)?s?\b|^bairros?\b/,'locais'],[/^ocorrencias?\b|^registros?\b|resumo da situacao/,'ocs'],[/desabrigad/,'desabrig'],[/desalojad/,'desaloj'],[/ferid/,'feridos'],[/desaparecid/,'desaparec'],[/obito|morte|mortos|fata/,'obitos'],[/(pessoas\s+)?afetad|atingid/,'afet'],[/danos? materia|residencias?|casas?|imove|edifica|estrutura|ponte|danificad|destruid/,'danosMat'],[/pontos? de apoio/,'apoio'],[/abrigos?/,'abrigos'],[/situacao de emergencia|\bse\b|decret|calamidade/,'se'],[/ajuda humanit|assistencia humanit/,'ajuda'],[/atendid/,'atend'],[/situacao operacional|acoes|providencias|operacional|situacao atual|resposta/,'sitOp'],[/^fonte|informad[oa] por|responsavel|^coordenador|^secretari/,'fonte']];
 const NUMS_K=['desabrig','desaloj','feridos','desaparec','obitos','afet','apoio','abrigos'];
@@ -230,7 +238,7 @@ function entender(texto,m){
   const naoInfo=t=>new RegExp('('+t+')[^.]{0,60}(nao (foi |foram )?informad|sem informac)|(nao informad|sem informac)[^.]{0,40}('+t+')').test(n);
   if(/situacao de emergencia|\bse\b[^.]{0,10}nivel|decret/.test(n)&&!naoInfo('situacao de emergencia|decret')){
     if(/(nao|sem)[^.]{0,30}(decret|situacao de emergencia)|(decret|situacao de emergencia)[^.]{0,15}\bnao\b/.test(n)&&!/(?<!nao )(?<!nao se )(pretende|vai|decidiu|decidid|decretou)[^.]{0,30}(decret|nivel)/.test(n))P.campos.se='Não';
-    else if(/decret|nivel|pretende|intencao|vai decretar|decidi|homolog|reconhec/.test(n)){const nv=/nivel\s*(2|ii|dois)\b/.test(n)?' – SE Nível II':/nivel\s*(1|i|um)\b/.test(n)?' – SE Nível I':'';P.campos.se='Sim'+nv;
+    else if(/decret|nivel|pretende|intencao|vai decretar|decidi|homolog|reconhec/.test(n)){const nv=/nivel\s*(2|ii|dois)\b/.test(n)?' – SE Nível II':/nivel\s*(1|i|um)\b/.test(n)?' – SE Nível I':'';P.campos.se=/desist|nao vai mais/.test(n)?'Desistiu':/decretou|decretad|decreto (n\b|no\b|n[o°º]|numero|municipal)|ja decret/.test(n)?'Decretada'+nv:/pretende|intencao|vai decretar|avalia|estud/.test(n)?'Em avaliação':'Sim'+nv;
       if(/tramite/.test(n))P.campos.seObs='Em trâmite administrativo';else if(/decidi|gabinete de crise/.test(n))P.campos.seObs='Decidida em reunião do Gabinete de Crise';else if(/(pretende|intencao|vai decretar)/.test(n))P.campos.seObs='Intenção do município';}
   }
   // ajuda humanitária
@@ -302,7 +310,7 @@ const semAst=t=>t.replace(/\*\*?([^*\n]+?)\*\*?/g,'$1');
 function limpar(t){return String(t||'').replace(/\r/g,'').replace(/^\s*```[a-z]*\s*$/gim,'').replace(/\n{3,}/g,'\n\n').trim()}
 function separar(t){const L=t.split('\n');const i=L.findIndex(l=>/^\W*(#\s*dados|dados para (a )?planilha)\b/i.test(semAst(l)));
   return i<0?{corpo:t.trim(),dados:''}:{corpo:L.slice(0,i).join('\n').replace(/\s+$/,''),dados:L.slice(i+1).join('\n')}}
-const CHAVES=[[/^(coordenadas?|localizacao|gps|lat\s*\/?\s*lon|posicao)/,'coord'],[/^sisgeo vinc|^vinculad[ao] (a|ao) (evento )?sisgeo/,'sgv'],[/^(evento sisgeo|n\W{0,2}\s*(do\s+)?evento sisgeo)/,'sge'],[/^(ocorrencia sisgeo|n\W{0,2}\s*(da\s+)?ocorrencia sisgeo)/,'sgo'],[/^tipo/,'tipo'],[/^redec/,'redec'],[/^data/,'data'],[/^(hora|horario)/,'hora'],[/^(vtr|viatura)/,'vtr'],[/^equipe/,'equipe'],[/^munic/,'mun'],[/^(locais|localidade|bairro)/,'locais'],[/^evento/,'evento'],[/^cobrade/,'cobrade'],[/^desabrig/,'desabrig'],[/^desaloj/,'desaloj'],[/^afetad/,'afet'],[/^obito/,'obitos'],[/^ferid/,'feridos'],[/^desaparec/,'desaparec'],[/^pontos? de apoio/,'apoio'],[/^abrigo/,'abrigos'],[/^danos/,'danosMat'],[/atendid/,'atend'],[/^ocorr/,'ocs'],[/^(se|situacao de emergencia)\b/,'se'],[/^ajuda/,'ajuda'],[/^situacao atual/,'atual'],[/^(situacao operacional|acoes)/,'sitOp'],[/^cenario/,'cenario'],[/^status/,'status'],[/^fonte/,'fonte']];
+const CHAVES=[[/^(decreto|n\W{0,2}\s*(do\s+)?decreto)/,'seDec'],[/^data do decreto/,'seData'],[/^prazo/,'sePrazo'],[/^(processo sei|sei\b|n\W{0,2}\s*(do\s+)?processo sei)/,'seSei'],[/^(protocolo|s2id|n\W{0,2}\s*(do\s+)?protocolo)/,'seS2id'],[/^(coordenadas?|localizacao|gps|lat\s*\/?\s*lon|posicao)/,'coord'],[/^sisgeo vinc|^vinculad[ao] (a|ao) (evento )?sisgeo/,'sgv'],[/^(evento sisgeo|n\W{0,2}\s*(do\s+)?evento sisgeo)/,'sge'],[/^(ocorrencia sisgeo|n\W{0,2}\s*(da\s+)?ocorrencia sisgeo)/,'sgo'],[/^tipo/,'tipo'],[/^redec/,'redec'],[/^data/,'data'],[/^(hora|horario)/,'hora'],[/^(vtr|viatura)/,'vtr'],[/^equipe/,'equipe'],[/^munic/,'mun'],[/^(locais|localidade|bairro)/,'locais'],[/^evento/,'evento'],[/^cobrade/,'cobrade'],[/^desabrig/,'desabrig'],[/^desaloj/,'desaloj'],[/^afetad/,'afet'],[/^obito/,'obitos'],[/^ferid/,'feridos'],[/^desaparec/,'desaparec'],[/^pontos? de apoio/,'apoio'],[/^abrigo/,'abrigos'],[/^danos/,'danosMat'],[/atendid/,'atend'],[/^ocorr/,'ocs'],[/^(se|situacao de emergencia)\b/,'se'],[/^ajuda/,'ajuda'],[/^situacao atual/,'atual'],[/^(situacao operacional|acoes)/,'sitOp'],[/^cenario/,'cenario'],[/^status/,'status'],[/^fonte/,'fonte']];
 const NUMERICOS=['desabrig','desaloj','afet','obitos','feridos','desaparec','apoio','abrigos'];
 const dataISO=v=>{const d=String(v).match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);return d?(d[3].length===2?'20'+d[3]:d[3])+'-'+pad(+d[2])+'-'+pad(+d[1]):''};
 const horaHM=v=>{const x=String(v).match(/(\d{1,2})\s*[:h]\s*(\d{2})?/);return x&&+x[1]<24?pad(+x[1])+':'+pad(+(x[2]||0)):''};
@@ -340,6 +348,7 @@ function ler(bruto){
     else if(NUMERICOS.includes(k))R[k]=/^(nao|sem|nenhum|zero)\b/.test(norm(v))?'0':v;
     else if(k==='se')R.se=seNorm(v);else if(k==='ajuda')R.ajuda=simNao(v);else if(k==='atend')R.atend=simNao(v);else if(k==='sgv')R.sgv=simNao(v);
     else if(k==='status')R.status=/encerr|finaliz|conclu/.test(norm(v))?'Encerrada':'Ativa';
+    else if(k==='seData')R.seData=dataISO(v)||v;else if(k==='sePrazo')R.sePrazo=(v.match(/\d+/)||[''])[0];
     else R[k]=v}
   if(!R.coord){const l=lin.find(l=>/coordenadas|localiza[cç][aã]o|\bgps\b|maps\./i.test(l)&&lerCoord(l));if(l)R.coord=l}
   if(R.coord){const c=lerCoord(R.coord);if(c)R.coord=fmtCoord(c)}
@@ -397,7 +406,7 @@ function pack(R){const mid=R.id+'-m1',pc=lerCoord(R.coord);
   linha:R.linha.map((l,i)=>({ordem:i+1,hora:l.hora,texto:l.texto})),
   municipios:R.mun?[{id:mid,municipio:R.mun,redec_municipio:REDEC_DE(R.mun),bairro:'',rua:'',cobrade:R.cobrade,atendidas:R.atend,pendencias:'',
     desabrigados:num(R.desabrig),desabrigados_txt:R.desabrig,desalojados:num(R.desaloj),desalojados_txt:R.desaloj,afetados:num(R.afet),afetados_txt:R.afet,obitos:num(R.obitos),obitos_txt:R.obitos,
-    pontos_apoio:num(R.apoio),pontos_apoio_txt:R.apoio,abrigos:num(R.abrigos),abrigos_txt:R.abrigos,se:R.se,se_obs:'',ajuda:R.ajuda,ajuda_obs:'',fonte:R.fonte,
+    pontos_apoio:num(R.apoio),pontos_apoio_txt:R.apoio,abrigos:num(R.abrigos),abrigos_txt:R.abrigos,se:R.se,se_obs:'',se_decreto:R.seDec||'',se_data:R.seData||'',se_prazo:R.sePrazo||'',se_sei:R.seSei||'',se_s2id:R.seS2id||'',ajuda:R.ajuda,ajuda_obs:'',fonte:R.fonte,
     feridos:num(R.feridos),feridos_txt:R.feridos,desaparecidos:num(R.desaparec),desaparecidos_txt:R.desaparec,danos_materiais:R.danosMat,locais_afetados:R.locais,situacao_operacional:R.sitOp,evento:R.evento,cenario:R.cenario,texto_original:R.texto,
     ocorrencias:R.ocs.map((d0,i)=>{const {c,txt:d}=ocCoord(d0),t=TIPOS.find(([re])=>re.test(norm(d)));return{id:R.id+'-o'+(i+1),tipo:t?t[1]:'',gravidade:t?t[2]:'',status:R.atend==='Sim'?'Atendida':'Pendente',descricao:d,lat:c?c[0]:'',lon:c?c[1]:''}})}]:[]}}
 let ocupado=false;
@@ -440,9 +449,9 @@ function telaColar(){
   const pf=S.cfg.perfil;
   $('main').innerHTML=`${!S.cfg.url||!S.cfg.token?`<div class="card alerta"><b>Falta ligar a planilha.</b> Sem isso os registros ficam só neste aparelho.<div class="acoes"><button class="b pri" data-a="config">⚙️ Configurar agora</button></div></div>`:''}
   ${tiposMeus().includes('resposta')?'<div id="card-resp"></div>':''}
-  ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':(ehOrgao()?'':barraAtalhos())+cardIAQ()+(ehOrgao()?'':cardSaidas()+'<div id="card-cont"></div>')+cardIA()}
+  ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':(ehOrgao()?'':barraAtalhos())+cardIAQ()+(ehOrgao()?'':cardSaidas()+'<div id="card-cont"></div><div id="card-doc"></div>')+cardIA()}
   <section class="card"><h2>Registros deste aparelho</h2><div id="lista"></div></section>`;
-  lista();if($('card-resp'))cardRespostas();if($('card-cont'))cardCont();
+  lista();if($('card-resp'))cardRespostas();if($('card-cont'))cardCont();if($('card-doc'))cardDoc();
 }
 const icone=r=>r.tipo==='Informe'?'📨':'🚨';
 const dm=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
@@ -454,18 +463,19 @@ function lista(){const el=$('lista');if(!el)return;
     if(l)return`<button class="item" data-a="ver-l" data-id="${esc(r.id)}"><span class="ic">${ICONE_T[r.tipo]||'📈'}</span><span class="tx"><b>${esc(r.municipio||(foraMun(r)?rotFora(r):'Município?'))}</b><small>${esc(r.orgao)} · ${esc(ROT_T[r.tipo]||r.tipo)} · ${esc(dmhm(r.hora))}${resumoL(r)?' · '+esc(resumoL(r)):''}</small></span><span class="st ${c}">${t}</span></button>`;
     return`<button class="item" data-a="ver" data-id="${esc(r.id)}"><span class="ic">${icone(r)}</span><span class="tx"><b>${esc(r.mun||'Município?')}</b><small>REDEC ${esc(r.redec)} · ${esc(dm(r.data))} · ${esc(r.hora)}${r.v>1?' · versão '+r.v:''}${r.tipo==='Mobilização'&&r.status==='Encerrada'?' · encerrada':''}${r.concl?' · 🏁 apoio concluído':''}${r.remoto?' · ☁️ da planilha':''}</small></span><span class="st ${c}">${t}</span></button>`}).join('');
 }
-const OPC={sgv:['','Sim','Não'],se:['','Não','Sim – SE Nível I','Sim – SE Nível II','Sim','Em avaliação'],ajuda:['','Não','Sim','Em avaliação'],atend:['','Sim','Não']};
+const OPC={sgv:['','Sim','Não'],se:['','Não','Em avaliação','Decretada – SE Nível I','Decretada – SE Nível II','Decretada','Desistiu'],ajuda:['','Não','Sim','Em avaliação'],atend:['','Sim','Não']};
 const CAMPOS_ED=[['tipo','Tipo','tipo'],['redec','REDEC','redec'],['data','Data','date'],['hora','Hora','time'],['mun','Município','mun','f'],['vtr','VTR','text','','mob'],['status','Status','status','','mob'],['equipe','Equipe','text','f','mob'],['locais','Locais afetados','text','f'],['coord','📍 Coordenadas do local (lat, lon)','coord','f'],['evento','Evento'],['cobrade','COBRADE'],
   ['desabrig','Desabrigados'],['desaloj','Desalojados'],['afet','Afetados'],['obitos','Óbitos'],['feridos','Feridos'],['desaparec','Desaparecidos'],['apoio','Pontos de apoio'],['abrigos','Abrigos'],
-  ['se','Situação de Emergência','opc'],['ajuda','Ajuda humanitária','opc'],['atend','Ocorrências atendidas?','opc'],['sgv','Vinculada a evento SISGEO?','opc'],['sge','Nº do evento SISGEO'],['sgo','Nº da(s) ocorrência(s) SISGEO'],['ocs','Ocorrências (uma por linha)','area','f'],['danosMat','Danos materiais','area','f'],['atual','Situação atual','area','f'],['fonte','Fonte','text','f']];
+  ['se','Situação de Emergência','opc'],['seDec','Nº do decreto de SE','text','','se'],['seData','Data do decreto','date','','se'],['sePrazo','Prazo do decreto (dias)','number','','se'],['seSei','Nº do processo SEI','text','','se'],['seS2id','Nº do protocolo no S2iD','text','','se'],['ajuda','Ajuda humanitária','opc'],['atend','Ocorrências atendidas?','opc'],['sgv','Vinculada a evento SISGEO?','opc'],['sge','Nº do evento SISGEO'],['sgo','Nº da(s) ocorrência(s) SISGEO'],['ocs','Ocorrências (uma por linha)','area','f'],['danosMat','Danos materiais','area','f'],['atual','Situação atual','area','f'],['fonte','Fonte','text','f']];
 function campo([k,rot,tp='text',larg='',so]){
   if(so==='mob'&&ED.tipo!=='Mobilização')return'';
+  if(so==='se'&&!/^(decretad|sim)/i.test(ED.se||'')&&!ED.seDec&&!ED.seSei&&!ED.seS2id)return'';
   const v=k==='ocs'?ED.ocs.join('\n'):ED[k]??'',cl=larg?' class="f"':'';let inp;
   if(tp==='tipo')inp=`<select data-k="tipo"><option ${v==='Mobilização'?'selected':''}>Mobilização</option><option ${v==='Informe'?'selected':''}>Informe</option></select>`;
   else if(tp==='status')inp=`<select data-k="status">${['Ativa','Encerrada'].map(o=>`<option ${v===o?'selected':''}>${o}</option>`).join('')}</select>`;
   else if(tp==='redec')inp=`<select data-k="redec"><option value="">—</option>${Object.keys(REDECS).map(r=>`<option value="${r}" ${v==r?'selected':''}>${r} – ${REDECS[r][0]}</option>`).join('')}</select>`;
   else if(tp==='mun')inp=`<select data-k="mun"><option value="">— escolha —</option>${v&&!REDEC_DE(v)?`<option selected>${esc(v)}</option>`:''}${Object.entries(REDECS).map(([r,[n,ms]])=>`<optgroup label="REDEC ${r} – ${n}">${ms.map(m=>`<option ${m===v?'selected':''}>${m}</option>`).join('')}</optgroup>`).join('')}</select>`;
-  else if(tp==='opc'){const o=OPC[k],lista=v&&!o.includes(v)?[...o,v]:o;inp=`<select data-k="${k}" class="${v?'':'vazio'}">${lista.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${x?esc(k==='se'&&x==='Sim'?'Sim (nível não informado)':x):'Não informado'}</option>`).join('')}</select>`}
+  else if(tp==='opc'){const o=OPC[k],lista=v&&!o.includes(v)?[...o,v]:o;inp=`<select data-k="${k}" class="${v?'':'vazio'}">${lista.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${x?esc(k==='se'&&/^sim/i.test(x)?x+' (decretou ou só pretende? escolha)':x):'Não informado'}</option>`).join('')}</select>`}
   else if(tp==='coord'){const c=lerCoord(v);inp=`<input data-k="coord" type="text" inputmode="decimal" value="${esc(v)}" placeholder="-22.54321, -44.12345 ou link do mapa">
     <span class="acoes" style="margin-top:6px"><button type="button" class="b" data-a="geo">📍 Usar minha localização</button>${c?`<a class="b" href="${linkMapa(c)}" target="_blank" rel="noopener">🗺️ Ver no mapa</a>`:''}</span>
     <small class="dica">Ponto da equipe ou da situação no painel. Para marcar uma ocorrência, ponha as coordenadas na linha dela: <i>Deslizamento na Rua A (-22.54321, -44.12345)</i>.</small>`}
@@ -590,6 +600,7 @@ function aplicarAtualizacao(id,hora,bruto,fim,coord,ia){
     else if(k==='se')val=seNorm(v);else if(['ajuda','atend','sgv'].includes(k))val=simNao(v);
     else if(k==='status')val=/encerr|finaliz|conclu/.test(norm(v))?'Encerrada':'Ativa';
     else if(k==='coord'){const c=lerCoord(v);if(!c)continue;val=fmtCoord(c)}
+    else if(k==='seData')val=dataISO(v)||v;else if(k==='sePrazo')val=(v.match(/d+/)||[''])[0];
     if(k==='status'&&R.tipo==='Informe')continue;
     if(String(R[k]??'')===val)continue;
     R[k]=val;mud.push((ROT_MUD[k]||k)+': '+val);if(TXT_CAMPO[k])trocaCampo(L,TXT_CAMPO[k],val);if(k==='atual'){mudouAtual=true;poeAtual(L,val)}}
@@ -619,7 +630,7 @@ function daPlanilha(j){const m=j.missao,u=(j.municipios||[])[0]||{},tx=v=>v===un
     atual:tx(m.situacao_atual),coord:tx(m.lat)&&tx(m.lon)?fmtCoord([+m.lat,+m.lon]):'',status:tx(m.status)||(m.tipo==='Informe'?'':'Ativa'),texto:tx(m.boletim)||tx(u.texto_original),sgv:tx(m.sisgeo_vinculado),sge:tx(m.sisgeo_evento),sgo:tx(m.sisgeo_ocorrencia),cont:tx(m.continua_de),concl:tx(m.apoio_concluido).slice(0,10),
     linha:(j.linha||[]).slice().sort((a,b)=>(+a.ordem||0)-(+b.ordem||0)).map(l=>({hora:tx(l.hora),texto:tx(l.texto)})),
     atend:tx(u.atendidas),desabrig:n(u.desabrigados_txt,u.desabrigados),desaloj:n(u.desalojados_txt,u.desalojados),afet:n(u.afetados_txt,u.afetados),obitos:n(u.obitos_txt,u.obitos),apoio:n(u.pontos_apoio_txt,u.pontos_apoio),abrigos:n(u.abrigos_txt,u.abrigos),
-    se:tx(u.se),ajuda:tx(u.ajuda),fonte:tx(u.fonte),feridos:n(u.feridos_txt,u.feridos),desaparec:n(u.desaparecidos_txt,u.desaparecidos),danosMat:tx(u.danos_materiais),locais:tx(u.locais_afetados),sitOp:tx(u.situacao_operacional),evento:tx(u.evento),cenario:tx(u.cenario),ocs,comDados:true}}
+    se:tx(u.se),seDec:tx(u.se_decreto),seData:dataISO(tx(u.se_data))||tx(u.se_data).slice(0,10),sePrazo:tx(u.se_prazo),seSei:tx(u.se_sei),seS2id:tx(u.se_s2id),ajuda:tx(u.ajuda),fonte:tx(u.fonte),feridos:n(u.feridos_txt,u.feridos),desaparec:n(u.desaparecidos_txt,u.desaparecidos),danosMat:tx(u.danos_materiais),locais:tx(u.locais_afetados),sitOp:tx(u.situacao_operacional),evento:tx(u.evento),cenario:tx(u.cenario),ocs,comDados:true}}
 // guarda neste aparelho uma cópia já sincronizada (não reenvia nada)
 function guardarCopia(R){const i=S.rs.findIndex(x=>x.id===R.id),ant=i>=0?S.rs[i]:null,rv=Math.max(ant?.rev||0,1);
   const C=Object.assign({},R,{v:ant?.v||0,rev:rv,srev:rv,erro:'',em:ant?.em||Date.now(),remoto:ant?!!ant.remoto:true,aberta:ant?ant.aberta:false});
@@ -765,7 +776,7 @@ function textoNovoIA(d,falta){
     ocs.forEach((o,i)=>L.push((i+1)+'. '+o));
     L.push('','▪️ Todas as ocorrências já atendidas? '+C(d.ocorrencias_atendidas));
     MAPA_NUM.filter(m=>m[2]).forEach(([k,,rot])=>L.push('▪️ '+rot+': '+num(k)));
-    L.push('▪️ Declarou ou tem intenção de declarar SE: '+C(d.se),'▪️ Solicitou ou tem intenção de solicitar ajuda humanitária: '+C(d.ajuda_humanitaria),'','📎 Fonte: '+C(d.fonte),'',
+    L.push('▪️ Declarou ou tem intenção de declarar SE: '+C(d.se)+seDocTxt(d),'▪️ Solicitou ou tem intenção de solicitar ajuda humanitária: '+C(d.ajuda_humanitaria),'','📎 Fonte: '+C(d.fonte),'',
       '📍 SITUAÇÃO ATUAL DA REDEC '+(rd||'[confirmar]')+':','','▪️ '+C(d.situacao_atual))}
   else{
     const dh=MAPA_NUM.filter(([k])=>num(k)!=='').map(([k,,rot])=>(rot||k).replace(/^Nº de /,'')+': '+num(k));
@@ -776,11 +787,12 @@ function textoNovoIA(d,falta){
   L.push('','#DADOS','TIPO: '+(mob?'Mobilização':'Informe'),'REDEC: '+X(rd),'DATA: '+data,'HORA: '+hAt,'VTR: '+X(d.vtr),'EQUIPE: '+X(d.equipe),'MUNICÍPIO: '+X(mun),
     'LOCAIS AFETADOS: '+X(d.locais_afetados),'EVENTO: '+X(d.evento),'COBRADE: '+X(d.cobrade),...MAPA_NUM.map(([k,rot])=>rot+': '+(num(k)||'Não informado')),
     'OCORRÊNCIAS: '+(ocs.length?ocs.join('; '):'Não informado'),'COORDENADAS: '+(coord||'Não informado'),'OCORRÊNCIAS ATENDIDAS: '+X(d.ocorrencias_atendidas),
-    'SE: '+X(d.se),'AJUDA HUMANITÁRIA: '+X(d.ajuda_humanitaria),'SISGEO VINCULADO: '+(sg?'Sim':'Não informado'),'EVENTO SISGEO: '+X(d.sisgeo_evento),'OCORRÊNCIA SISGEO: '+X(d.sisgeo_ocorrencia),
+    'SE: '+X(d.se),...[['se_decreto','DECRETO SE'],['se_data','DATA DO DECRETO'],['se_prazo','PRAZO DO DECRETO (DIAS)'],['se_sei','PROCESSO SEI'],['se_s2id','PROTOCOLO S2ID']].filter(([k])=>nv(d[k])!=='').map(([k,r])=>r+': '+nv(d[k])),'AJUDA HUMANITÁRIA: '+X(d.ajuda_humanitaria),'SISGEO VINCULADO: '+(sg?'Sim':'Não informado'),'EVENTO SISGEO: '+X(d.sisgeo_evento),'OCORRÊNCIA SISGEO: '+X(d.sisgeo_ocorrencia),
     'DANOS MATERIAIS: '+X(d.danos_materiais),...(mob?[]:['CENÁRIO: '+X(d.cenario)]),'SITUAÇÃO ATUAL: '+X(d.situacao_atual),'STATUS: '+(mob?(d.encerrada?'Encerrada':'Ativa'):'Ativa'),'FONTE: '+X(d.fonte));
   return L.join('\n')}
+const seDocTxt=d=>{const p=[nv(d.se_decreto)?'Decreto nº '+nv(d.se_decreto)+(nv(d.se_data)?' de '+dataBR(nv(d.se_data)):''):'',nv(d.se_prazo)?'prazo de '+nv(d.se_prazo)+' dias':'',nv(d.se_sei)?'processo SEI '+nv(d.se_sei):'',nv(d.se_s2id)?'protocolo S2iD '+nv(d.se_s2id):''].filter(Boolean);return p.length?' ('+p.join('; ')+')':''};
 // JSON da IA (atualização de saída) → bloco #ATUALIZAÇÃO que o botão ➕ Atualizar já entende
-const MAPA_ATU=[['cobrade','COBRADE'],['evento','EVENTO'],['locais_afetados','LOCAIS AFETADOS'],['ocorrencias_atendidas','OCORRÊNCIAS ATENDIDAS'],['se','SE'],['ajuda_humanitaria','AJUDA HUMANITÁRIA'],
+const MAPA_ATU=[['cobrade','COBRADE'],['evento','EVENTO'],['locais_afetados','LOCAIS AFETADOS'],['ocorrencias_atendidas','OCORRÊNCIAS ATENDIDAS'],['se','SE'],['se_decreto','DECRETO SE'],['se_data','DATA DO DECRETO'],['se_prazo','PRAZO DO DECRETO'],['se_sei','PROCESSO SEI'],['se_s2id','PROTOCOLO S2ID'],['ajuda_humanitaria','AJUDA HUMANITÁRIA'],
   ['sisgeo_evento','EVENTO SISGEO'],['sisgeo_ocorrencia','OCORRÊNCIA SISGEO'],['danos_materiais','DANOS MATERIAIS'],['fonte','FONTE'],['vtr','VTR'],['equipe','EQUIPE'],...MAPA_NUM.map(([k,r])=>[k,r])];
 function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||{};
   (d.fatos||[]).filter(f=>nv(f.fato)).forEach(f=>L.push('FATO: '+hTxt(hIA(f.hora)||hora)+' – '+cap(nv(f.fato).replace(/[.\s]+$/,''))));
@@ -795,7 +807,7 @@ const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,falta
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
 function travaSE(d,texto,meta){const t=norm(texto),disse=/nivel\s*(i{1,2}|1|2|um|dois)\b|\bse\s*(i{1,2}|1|2)\b/.test(t);
-  for(const o of [d,d&&d.mudou])if(o&&/n[ií]vel/i.test(nv(o.se))&&!disse){o.se='Sim';meta.faltando.unshift('nível da SE (a IA sugeriu um nível que o texto não diz)')}}
+  for(const o of [d,d&&d.mudou])if(o&&/n[ií]vel/i.test(nv(o.se))&&!disse){o.se=nv(o.se).replace(/\s*[–-]?\s*SE\s*N[ií]vel.*$/i,'').replace(/\s*[–-]\s*$/,'')||'Sim';meta.faltando.unshift('nível da SE (a IA sugeriu um nível que o texto não diz)')}}
 const nIA=v=>v===null||v===undefined||v===''?'Não informado':String(v);
 function textoOrgaoIA(d){const L=['#DADOS'];
   for(const x of (d.itens||[])){const cab=['MUNICÍPIO: '+(x.tipo==='energia'&&!nv(x.municipio)?(nv(x.regiao)?'Região: '+nv(x.regiao):'Estado'):nIA(x.municipio)),'DATA: '+(nv(x.data)||dataBR(hoje()))];if(nv(x.hora))cab.push('HORA: '+nv(x.hora));
@@ -887,7 +899,7 @@ async function anteriorDoMunicipio(mun){if(!mun)return null;const lim=limiteVig(
   try{return c.R||daPlanilha(c.remoto)}catch(e){return null}}
 // boletim novo: o que o texto não disse vem do último boletim do município (marcado na conferência)
 const TRAZ=[['desabrigados','desabrig','desabrigados'],['desalojados','desaloj','desalojados'],['afetados','afet','afetados'],['obitos','obitos','óbitos'],['feridos','feridos','feridos'],
-  ['desaparecidos','desaparec','desaparecidos'],['pontos_apoio','apoio','pontos de apoio'],['abrigos','abrigos','abrigos'],['se','se','SE'],['ajuda_humanitaria','ajuda','ajuda humanitária'],
+  ['desaparecidos','desaparec','desaparecidos'],['pontos_apoio','apoio','pontos de apoio'],['abrigos','abrigos','abrigos'],['se','se','SE'],['se_decreto','seDec','decreto de SE'],['se_data','seData','data do decreto'],['se_prazo','sePrazo','prazo do decreto'],['se_sei','seSei','processo SEI'],['se_s2id','seS2id','protocolo S2iD'],['ajuda_humanitaria','ajuda','ajuda humanitária'],
   ['cobrade','cobrade','COBRADE'],['evento','evento','evento'],['danos_materiais','danosMat','danos materiais'],['locais_afetados','locais','locais afetados']];
 const ocLixo=s=>{const t=String(s||''),n=norm(t).trim();
   return /[\[\]]/.test(t)||/\bconfirmar\b/.test(n)||/^(atualizacao|informe|boletim|mensagem|registro|relatorio)\b.{0,40}\b(recebid|enviad|atualizad|de \d)/.test(n)||/^(atualizacao|informe|boletim) (recebid|enviad)/.test(n)};
@@ -1021,6 +1033,33 @@ async function cardCont(){if(modoIA()!=='novo')return;const L=await apoiosRecent
   <p class="dica">A equipe voltou a um município para continuar o apoio? Toque em Continuar e escreva o boletim de hoje: a IA traz o que já estava registrado e o painel junta os dias. Se não precisa mais voltar, toque em 🏁 Concluir. Sem registro novo em 14 dias, o apoio conta como concluído.</p>
   ${L.map((x,i)=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(x.mun)}</b> · ${esc(cap(x.rot))}${x.redec&&!(S.cfg.perfil==='REDEC')?' · REDEC '+esc(x.redec):''}${x.cobrade?' · '+esc(String(x.cobrade).replace(/^[\d.]+\s*[–-]\s*/,'')):''}${x.status==='Encerrada'?' · equipe retornou':''}</p>
   <div class="acoes"><button class="b" data-a="cont-ini" data-i="${i}">🔁 Continuar</button><button class="b" data-a="cont-concl" data-i="${i}">🏁 Concluir</button></div></div>`).join('')}</details>`}
+// 📄 acompanhamento documental: municípios com SE decretada, até o fim do prazo do decreto (a planilha calcula)
+let DOC_L=[];
+const docLinha=x=>[x.se_decreto?'Decreto nº '+esc(x.se_decreto)+(x.se_data?' de '+esc(dm(x.se_data)):''):'⚠️ sem nº do decreto','vale até '+esc(dataBR(x.vence)),x.se_sei?'SEI '+esc(x.se_sei):'⚠️ sem processo SEI',x.se_s2id?'S2iD '+esc(x.se_s2id):'⚠️ sem protocolo S2iD'].join(' · ');
+async function cardDoc(){const D=await contexto14(),el=$('card-doc');if(!el)return;const meu=S.cfg.perfil==='REDEC'?String(S.cfg.redec):'';
+  const L=(D&&D.se_vigentes||[]).filter(x=>!meu||String(+x.redec)===meu||String(REDEC_DE(x.municipio))===meu).sort((a,b)=>String(a.vence)<String(b.vence)?-1:1);DOC_L=L;
+  if(!L.length){el.innerHTML='';return}
+  el.innerHTML=`<details class="card"><summary style="cursor:pointer;font-weight:700">📄 Acompanhamento documental · SE decretada (${L.length})</summary>
+  <p class="dica">Municípios com Situação de Emergência decretada. Lance o nº do decreto, o processo SEI e o protocolo do S2iD quando saírem. O município sai da lista sozinho no fim do prazo do decreto.</p>
+  ${L.map((x,i)=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(x.municipio)}</b> · ${esc(x.se)}${x.redec&&!meu?' · REDEC '+esc(x.redec):''}${x.apoio_concluido?' · apoio concluído':''}</p>
+  <p class="dica" style="margin:2px 0 6px">${docLinha(x)}</p><div class="acoes"><button class="b" data-a="doc-ed" data-i="${i}">📄 Documentos</button></div></div>`).join('')}</details>`}
+function folhaDoc(i){const x=DOC_L[i];if(!x)return;const op=['Decretada – SE Nível I','Decretada – SE Nível II','Decretada','Desistiu'],se=op.includes(x.se)?x.se:'Decretada';
+  folha(`<h2>📄 ${esc(x.municipio)} · Situação de Emergência</h2><div class="campos">
+  <label>Situação<select id="doc-se">${op.map(o=>`<option ${o===se?'selected':''}>${o}</option>`).join('')}</select></label>
+  <label>Nº do decreto<input id="doc-dec" value="${esc(x.se_decreto||'')}" placeholder="ex.: 1.234/2026"></label>
+  <label>Data do decreto<input id="doc-data" type="date" value="${esc(x.se_data||'')}"></label>
+  <label>Prazo do decreto (dias)<input id="doc-prazo" type="number" inputmode="numeric" min="1" value="${esc(x.se_prazo||180)}"></label>
+  <label>Nº do processo SEI<input id="doc-sei" value="${esc(x.se_sei||'')}"></label>
+  <label>Nº do protocolo no S2iD<input id="doc-s2id" value="${esc(x.se_s2id||'')}"></label></div>
+  <p class="dica">Sai da lista no fim do prazo (data do decreto + prazo). Se o município desistiu ou revogou, escolha "Desistiu".</p>
+  <div class="acoes"><button class="b" data-a="fechar">Cancelar</button><button class="b ok" data-a="doc-salvar" data-i="${i}">✅ Salvar e enviar</button></div>`)}
+async function salvarDoc(i){const x=DOC_L[i];if(!x)return;const g=id=>(($(id)||{}).value||'').trim();
+  const v={se:g('doc-se'),seDec:g('doc-dec'),seData:g('doc-data'),sePrazo:g('doc-prazo'),seSei:g('doc-sei'),seS2id:g('doc-s2id')};fecha();
+  let R=S.rs.find(r=>r.id===x.missao_id);
+  if(!R||!(R.rev>(R.srev||0))){toast('Abrindo…');try{R=guardarCopia(daPlanilha(await getJ({so:'registro',id:x.missao_id})))}catch(e){if(!R){toast(e.message||'Sem conexão');return}}}
+  const C=clone(R);C._id=R.id;Object.assign(C,v);C.linha||=[];C.ocs||=[];
+  const L=String(C.texto||'').split(String.fromCharCode(10));trocaCampo(L,TXT_CAMPO.se,C.se+seDocTxt({se_decreto:C.seDec,se_data:C.seData,se_prazo:C.sePrazo,se_sei:C.seSei,se_s2id:C.seS2id}));C.texto=L.join(String.fromCharCode(10));
+  CTX14={t:0,D:null};gravar(C,'Documentos da SE de '+x.municipio+' enviados')}
 // 🏁 conclui o apoio: nova versão do último registro do município com apoio_concluido = hoje
 async function concluirApoio(x){let R=S.rs.find(r=>r.id===x.id);
   if(!R){toast('Abrindo…');try{R=guardarCopia(daPlanilha(await getJ({so:'registro',id:x.id})))}catch(e){toast(e.message||'Sem conexão');return}}
@@ -1058,6 +1097,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   else if(a==='cont-concl'){const x=CONT_L[+b.dataset.i];if(!x)return;
     if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Toque de novo: concluir o apoio em '+x.mun;setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🏁 Concluir'}},4000);return}
     concluirApoio(x)}
+  else if(a==='doc-ed')folhaDoc(+b.dataset.i);
+  else if(a==='doc-salvar')salvarDoc(+b.dataset.i);
   else if(a==='cont-sair'){S.contAlvo=null;salvar();render()}
   else if(a==='virar-cont'&&ED&&ED._iaq){const q=S.iaq.find(x=>x.id===ED._iaq),sg=ED._ia&&ED._ia.sugCont;if(!q||!q.res||!sg){toast('Não deu para refazer. Use 🔁 Continuar um apoio e estruture de novo.');return}
     q.cont=sg;if(q.res._cru)q.res.dados=JSON.parse(q.res._cru);salvar();conferirIA(q,q.res)}
@@ -1670,7 +1711,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 function editarCampo(e){if(e.target.dataset?.ci!==undefined){editarOrg(e);return}
   if(e.target.dataset?.at&&ED3){ED3[e.target.dataset.at]=e.target.value;if(e.type==='change')telaAtender();return}const k=e.target.dataset?.k;if(!k||!ED)return;const v=e.target.value;if(e.target.tagName==='SELECT')e.target.classList.toggle('vazio',!v);
   ED[k]=k==='ocs'?v.split('\n').map(s=>s.trim()).filter(Boolean):v;
-  if(e.type==='change'&&['tipo','mun','redec'].includes(k)){if(k==='mun'&&!ED.redec)ED.redec=String(REDEC_DE(v));if(k==='tipo'){ED.status=v==='Informe'?'Informe':'Ativa'}const y=$('main').scrollTop;telaConferir();$('main').scrollTop=y}}
+  if(e.type==='change'&&['tipo','mun','redec','se'].includes(k)){if(k==='mun'&&!ED.redec)ED.redec=String(REDEC_DE(v));if(k==='tipo'){ED.status=v==='Informe'?'Informe':'Ativa'}const y=$('main').scrollTop;telaConferir();$('main').scrollTop=y}}
 document.addEventListener('input',editarCampo);document.addEventListener('change',editarCampo);
 // arquivo CSV: lê como UTF-8; se vier do Excel (acentos quebrados), relê em Windows-1252
 document.addEventListener('change',e=>{if(e.target.id!=='arq-csv')return;const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;

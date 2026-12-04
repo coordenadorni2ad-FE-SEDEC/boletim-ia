@@ -236,7 +236,8 @@ function iaPrompt_(modo, ctx) {
     '- Frases curtas, tom institucional, terceira pessoa, sem emojis e sem markdown.',
     '- Coordenadas em graus decimais, só se estiverem no texto (graus/minutos/segundos ou link de mapa: converta). No RJ latitude e longitude são negativas. Nunca estime pelo nome do lugar.',
     '- COBRADE com código e nome (ex.: 1.3.2.1.4 – Chuvas Intensas), só se o tipo de desastre estiver claro no texto. Na dúvida, null. Com mais de um tipo de desastre, cobrade = o principal (o de mais danos às pessoas) e os outros vão em evento, com a localidade.',
-    '- se, ajuda_humanitaria e ocorrencias_atendidas: só preencha se o texto falar disso. se = "Não", "Sim", "Sim – SE Nível I", "Sim – SE Nível II" ou "Em avaliação". "Vai decretar SE" sem nível = "Sim". Nunca escolha um nível de SE que não foi dito. ajuda_humanitaria e ocorrencias_atendidas = "Sim", "Não" ou "Em avaliação".',
+    '- se, ajuda_humanitaria e ocorrencias_atendidas: só preencha se o texto falar disso. se = "Não", "Em avaliação", "Decretada", "Decretada – SE Nível I", "Decretada – SE Nível II" ou "Desistiu". "Decretada" só quando o texto disser que o município já decretou (decretou, decreto publicado, decreto nº). "Vai decretar", "pretende", "tem intenção" ou "estuda decretar" = "Em avaliação". "Desistiu de decretar", "não vai mais decretar" ou "revogou" = "Desistiu". Nunca escolha um nível de SE que não foi dito. ajuda_humanitaria e ocorrencias_atendidas = "Sim", "Não" ou "Em avaliação".',
+    '- se_decreto, se_data, se_prazo, se_sei e se_s2id: só com o que estiver no texto, senão null. se_decreto = número do decreto de SE (ex.: "1.234/2026"); se_data = data do decreto em AAAA-MM-DD; se_prazo = prazo de vigência do decreto em dias (inteiro: "180 dias" = 180, "90 dias" = 90); se_sei = número do processo SEI (Sistema Eletrônico de Informações); se_s2id = número do protocolo aberto no S2iD.',
     '- desabrigados, desalojados e afetados são números diferentes: nunca copie um no outro.',
     '- Esses três campos contam PESSOAS. Quando o texto der FAMÍLIAS, ponha o número de famílias em desabrigados_familias, desalojados_familias ou afetados_familias e só as pessoas citadas no campo de pessoas (o app converte família em 4 pessoas). Nunca some famílias com pessoas.',
     '- Com várias localidades, some os números de todas elas. Faixa ("cerca de 40 a 50"): use o menor número. "Cerca de 18" = 18.',
@@ -307,6 +308,7 @@ var IA_SCHEMA_NOVO = (function () {
     ocorrencias_atendidas: IA_ENUM_SN,
     danos_materiais: iaS_('string'),
     se: IA_ENUM_SE,
+    se_decreto: iaS_('string'), se_data: iaS_('string'), se_prazo: iaS_('integer'), se_sei: iaS_('string'), se_s2id: iaS_('string'),
     ajuda_humanitaria: IA_ENUM_SN,
     sisgeo_evento: iaS_('string'),
     sisgeo_ocorrencia: iaS_('string'),
@@ -324,6 +326,7 @@ var IA_SCHEMA_ATU = (function () {
   var mud = {
     cobrade: iaS_('string'), evento: iaS_('string'), locais_afetados: iaS_('string'),
     ocorrencias_atendidas: IA_ENUM_SN, se: IA_ENUM_SE, ajuda_humanitaria: IA_ENUM_SN,
+    se_decreto: iaS_('string'), se_data: iaS_('string'), se_prazo: iaS_('integer'), se_sei: iaS_('string'), se_s2id: iaS_('string'),
     sisgeo_evento: iaS_('string'), sisgeo_ocorrencia: iaS_('string'), danos_materiais: iaS_('string'),
     fonte: iaS_('string'), vtr: iaS_('string'), equipe: iaS_('string')
   };

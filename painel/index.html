@@ -308,6 +308,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       </article>
     </div>
     <div id="ficha"></div>
+    <article class="cartao" id="doc-card" hidden><header class="cartao__cab"><h2>📄 Acompanhamento documental</h2><span class="dica">SE decretada, até o fim do prazo do decreto (inclui apoio já concluído)</span></header><div id="doc-lista"></div></article>
     <div class="grade grade--2">
       <article class="cartao"><header class="cartao__cab"><h2>Municípios afetados por REDEC</h2><span class="dica">com o grau ICR de cada um</span></header><div class="barras" id="b-redec"></div></article>
       <article class="cartao"><header class="cartao__cab"><h2>Ocorrências por tipo</h2><span class="dica" id="b-tipo-nota"></span></header><div class="barras" id="b-tipo"></div></article>
@@ -471,7 +472,7 @@ function filtrados(){
     const ult={};for(const u of D.municipios){const id=String(u.missao_id),m=porId[id];if(!cand.has(id)||!m)continue;const k=ID_POR_NOME[norm(u.municipio)];if(!k)continue;
       const c=quandoM(m)+' '+String(u.recebido_em||'');if(!ult[k]||c>ult[k].c)ult[k]={c,id}}
     const vig=new Set(antes.filter(m=>m.tipo!=='Informe'&&m.status==='Ativa').map(m=>String(m.missao_id)));
-    Object.values(ult).forEach(x=>{if(!noPer.has(x.id))vig.add(x.id)});
+    Object.values(ult).forEach(x=>{if(!noPer.has(x.id)&&!String(porId[x.id]?.apoio_concluido||'').trim())vig.add(x.id)}); // apoio concluído sai da situação vigente (a SE decretada segue no acompanhamento documental)
     ms=ms.concat([...vig].filter(id=>!noPer.has(id)).map(id=>({...porId[id],_vig:true})));
   }
   const ids=new Set(ms.map(m=>String(m.missao_id)));
@@ -673,7 +674,7 @@ function icr(a,textos,nMis){
   (a.al||[]).forEach(x=>S(6,x.grau,x.tipo+' em '+dmhm(x._t)+(x.regional?' (alerta regional)':'')));
   const f=a.f;if(f.desalojados>0)S(9,1,f.desalojados+' desalojado(s)');if(f.desabrigados>0||f.feridos>0||/resgat/.test(T))S(9,2,'desabrigados, feridos ou resgatados');if(f.obitos>0)S(9,3,f.obitos+' óbito(s)');
   const cont=[1,2,3].map(g=>lv.filter(x=>x>=g).length);
-  const se=norm(a.u?.se||''),seG3=!!se&&!/^nao|avalia/.test(se)&&/sim|decret|nivel|ecp|calamidade/.test(se);
+  const se=norm(a.u?.se||''),seG3=!!se&&!/^nao|avalia|desist/.test(se)&&/sim|decret|nivel|ecp|calamidade/.test(se);
   const grau=cont[2]>=5||seG3?3:cont[1]>=5?2:cont[0]>=5?1:0;
   return{lv,why,cont,grau,seG3};
 }
@@ -918,7 +919,12 @@ function irKpi(k){
   const alvo={equipes:['equipes','equipes'],municipios:['ocorrencias','t-mun'],icr:['indice','nr-box'],'oc-aberto':['ocorrencias','t-oc'],alertas:['monit','m-alertas-card'],sisgeo:['ocorrencias','t-sg'],rios:['monit','m-rios'],energia:['monit','m-energia']}[k];if(!alvo)return;
   if(k==='oc-aberto'){F.oc='Pendente';$('f-oc').value='Pendente';desenhar()}
   irAba(alvo[0]);setTimeout(()=>{const el=$(alvo[1]);(el.closest('.cartao')||el).scrollIntoView({behavior:'smooth',block:'start'})},60)}
-function seChip(se){if(!se)return'<span class="chip chip--neutro">não informado</span>';if(/n[ií]vel\s*(ii|2)\b/i.test(se))return'<span class="chip chip--critico">SE Nível II</span>';if(/n[ií]vel/i.test(se))return'<span class="chip chip--atencao">SE Nível I</span>';if(/avalia/i.test(se))return'<span class="chip chip--atencao">Em avaliação</span>';return`<span class="chip chip--neutro">${esc(se)}</span>`}
+// SE decretada no prazo (a planilha calcula em se_vigentes); os filtros de REDEC e município valem aqui também
+function desenharDoc(){const c=$('doc-card');if(!c)return;const nomeSel=F.mun?(NOME_POR_ID[F.mun]||''):'';
+  const L=(DADOS.se_vigentes||[]).filter(x=>(!F.redec||+(MUN_REDEC[norm(x.municipio)]||x.redec)===+F.redec)&&(!F.mun||norm(x.municipio)===norm(nomeSel))).sort((a,b)=>String(a.vence).localeCompare(String(b.vence)));
+  c.hidden=!L.length;if(!L.length)return;const d=v=>v?dataBR(dataISO(v)):'';
+  $('doc-lista').innerHTML=`<div class="tabela__rolagem"><table><thead><tr><th>Município</th><th>REDEC</th><th>SE</th><th>Decreto</th><th>Vale até</th><th>Processo SEI</th><th>Protocolo S2iD</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.municipio)}</b>${x.apoio_concluido?'<br><span class="dica">🏁 apoio concluído em '+esc(d(x.apoio_concluido).slice(0,5))+'</span>':''}</td><td>${esc(MUN_REDEC[norm(x.municipio)]||x.redec||'')}</td><td>${seChip(x.se)}</td><td>${x.se_decreto?'nº '+esc(x.se_decreto)+(x.se_data?'<br><span class="dica">de '+esc(d(x.se_data))+'</span>':''):'<span class="dica">não informado</span>'}</td><td>${esc(d(x.vence))}<br><span class="dica">${x.se_prazo?esc(x.se_prazo)+' dias':'180 dias (padrão)'}</span></td><td>${x.se_sei?esc(x.se_sei):'<span class="dica">—</span>'}</td><td>${x.se_s2id?esc(x.se_s2id):'<span class="dica">—</span>'}</td></tr>`).join('')}</tbody></table></div>`}
+function seChip(se){if(!se)return'<span class="chip chip--neutro">não informado</span>';if(/desist/i.test(se))return'<span class="chip chip--neutro">desistiu da SE</span>';if(/^decretad/i.test(se)&&!/n[ií]vel/i.test(se))return'<span class="chip chip--atencao">SE decretada</span>';if(/n[ií]vel\s*(ii|2)\b/i.test(se))return'<span class="chip chip--critico">SE Nível II</span>';if(/n[ií]vel/i.test(se))return'<span class="chip chip--atencao">SE Nível I</span>';if(/avalia/i.test(se))return'<span class="chip chip--atencao">Em avaliação</span>';return`<span class="chip chip--neutro">${esc(se)}</span>`}
 const gravChip=g=>g==='Alta'?'<span class="chip chip--critico">Alta</span>':g==='Média'?'<span class="chip chip--atencao">Média</span>':g?`<span class="chip chip--neutro">${esc(g)}</span>`:'<span class="chip chip--neutro">—</span>';
 const stChip=s=>s==='Atendida'?'<span class="chip chip--ok">Atendida</span>':'<span class="chip chip--critico" title="Não atendida no momento do boletim">Em aberto</span>';
 function barras(el,lin,acento){const mx=Math.max(1,...lin.map(l=>l[1]));$(el).innerHTML=lin.length?lin.map(([r,v])=>`<div class="barra"><span>${esc(r)}</span><div class="barra__trilho"><span class="${acento?'ac':''}" style="width:${(v/mx*100).toFixed(1)}%"></span></div><span class="barra__v">${fmt(v)}</span></div>`).join(''):'<div class="vazio">Sem dados no recorte.</div>'}
@@ -954,6 +960,7 @@ function desenhar(){
   // mapa
   const sgSel=sel?R.sg.filter(x=>x._id===sel):R.sg;
   pintarMapa(A,{ms:msSel,os:osSel,sg:sgSel});
+  desenharDoc();
   // ranking
   const rk=Object.entries(A).filter(([,a])=>a.afetado||a.icr.grau).sort((a,b)=>b[1].indice-a[1].indice||(b[1].f.desalojados+b[1].f.desabrigados)-(a[1].f.desalojados+a[1].f.desabrigados));
   $('rank').innerHTML=rk.length?rk.map(([id,a],i)=>{const f=[],I=a.icr;f.push(...I.lv.map((x,j)=>x?`<span class="chip ${x===3?'chip--critico':x===2?'chip--atencao':'chip--neutro'}" title="${esc(CRIT[j]+': '+I.why[j])}">C${j+1}·${x}</span>`:'').filter(Boolean));if(I.seG3)f.push('<span class="chip chip--critico">SE/ECP</span>');if(a.f.obitos)f.push(`<span class="chip chip--critico">${fmt(a.f.obitos)} óbito(s)</span>`);if(a.f.desaparecidos)f.push(`<span class="chip chip--critico">${fmt(a.f.desaparecidos)} desaparecido(s)</span>`);if(a.f.feridos)f.push(`<span class="chip chip--atencao">${fmt(a.f.feridos)} ferido(s)</span>`);if(a.f.isolamento)f.push(`<span class="chip chip--critico">${a.f.isolamento} isolamento(s)</span>`);if(a.f.alta)f.push(`<span class="chip chip--atencao chip--longo" title="Ocorrências de maior impacto (deslizamento, via interditada, desabamento, inundação, enxurrada) que ainda não estavam atendidas no momento desse boletim">${a.f.alta} de maior impacto <span class="obs">(ainda em aberto no momento do boletim)</span></span>`);if(a.f.desabrigados)f.push(`<span class="chip chip--neutro">${fmt(a.f.desabrigados)} desabrig.</span>`);if(a.f.desalojados)f.push(`<span class="chip chip--neutro">${fmt(a.f.desalojados)} desaloj.</span>`);
