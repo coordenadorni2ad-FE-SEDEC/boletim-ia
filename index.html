@@ -393,7 +393,7 @@ const ocCoord=d=>{const c=lerCoord(d);return noBR(c)?{c,txt:ponto(cap(tirarCoord
 
 function pack(R){const mid=R.id+'-m1',pc=lerCoord(R.coord);
   return{id:R.id,tipo:R.tipo,redec:+R.redec,redec_nome:REDECS[R.redec]?.[0]||'',data:R.data,vtr:R.vtr,equipe:R.equipe,saida:R.linha[0]?.hora||R.hora,destino:R.mun,cobrade:R.cobrade,hora_atualizacao:R.hora,situacao_atual:R.atual||R.sitOp,status:R.status,lat:pc?pc[0]:'',lon:pc?pc[1]:'',boletim:R.texto,
-  sisgeo_vinculado:R.sgv||'',sisgeo_evento:R.sge||'',sisgeo_ocorrencia:R.sgo||'',
+  sisgeo_vinculado:R.sgv||'',sisgeo_evento:R.sge||'',sisgeo_ocorrencia:R.sgo||'',continua_de:R.cont||'',
   linha:R.linha.map((l,i)=>({ordem:i+1,hora:l.hora,texto:l.texto})),
   municipios:R.mun?[{id:mid,municipio:R.mun,redec_municipio:REDEC_DE(R.mun),bairro:'',rua:'',cobrade:R.cobrade,atendidas:R.atend,pendencias:'',
     desabrigados:num(R.desabrig),desabrigados_txt:R.desabrig,desalojados:num(R.desaloj),desalojados_txt:R.desaloj,afetados:num(R.afet),afetados_txt:R.afet,obitos:num(R.obitos),obitos_txt:R.obitos,
@@ -440,9 +440,9 @@ function telaColar(){
   const pf=S.cfg.perfil;
   $('main').innerHTML=`${!S.cfg.url||!S.cfg.token?`<div class="card alerta"><b>Falta ligar a planilha.</b> Sem isso os registros ficam só neste aparelho.<div class="acoes"><button class="b pri" data-a="config">⚙️ Configurar agora</button></div></div>`:''}
   ${tiposMeus().includes('resposta')?'<div id="card-resp"></div>':''}
-  ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':(ehOrgao()?'':barraAtalhos())+cardIAQ()+(ehOrgao()?'':cardSaidas())+cardIA()}
+  ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':(ehOrgao()?'':barraAtalhos())+cardIAQ()+(ehOrgao()?'':cardSaidas()+'<div id="card-cont"></div>')+cardIA()}
   <section class="card"><h2>Registros deste aparelho</h2><div id="lista"></div></section>`;
-  lista();if($('card-resp'))cardRespostas();
+  lista();if($('card-resp'))cardRespostas();if($('card-cont'))cardCont();
 }
 const icone=r=>r.tipo==='Informe'?'📨':'🚨';
 const dm=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
@@ -616,7 +616,7 @@ async function getJ(params){const u=S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+
 function daPlanilha(j){const m=j.missao,u=(j.municipios||[])[0]||{},tx=v=>v===undefined||v===null?'':String(v),n=(t,v)=>tx(t)!==''?tx(t):tx(v);
   const ocs=(j.ocorrencias||[]).slice().sort((a,b)=>(+String(a.oc_id).split('-o').pop()||0)-(+String(b.oc_id).split('-o').pop()||0)).map(o=>tx(o.lat)&&tx(o.lon)?tx(o.descricao).replace(/\.$/,'')+' ('+fmtCoord([+o.lat,+o.lon])+').':tx(o.descricao)).filter(Boolean);
   return{id:tx(m.missao_id),tipo:tx(m.tipo)||'Mobilização',redec:tx(+m.redec),data:tx(m.data).slice(0,10),vtr:tx(m.vtr),equipe:tx(m.equipe),hora:tx(m.hora_atualizacao),mun:tx(u.municipio||m.destino),cobrade:tx(m.cobrade||u.cobrade),
-    atual:tx(m.situacao_atual),coord:tx(m.lat)&&tx(m.lon)?fmtCoord([+m.lat,+m.lon]):'',status:tx(m.status)||(m.tipo==='Informe'?'':'Ativa'),texto:tx(m.boletim)||tx(u.texto_original),sgv:tx(m.sisgeo_vinculado),sge:tx(m.sisgeo_evento),sgo:tx(m.sisgeo_ocorrencia),
+    atual:tx(m.situacao_atual),coord:tx(m.lat)&&tx(m.lon)?fmtCoord([+m.lat,+m.lon]):'',status:tx(m.status)||(m.tipo==='Informe'?'':'Ativa'),texto:tx(m.boletim)||tx(u.texto_original),sgv:tx(m.sisgeo_vinculado),sge:tx(m.sisgeo_evento),sgo:tx(m.sisgeo_ocorrencia),cont:tx(m.continua_de),
     linha:(j.linha||[]).slice().sort((a,b)=>(+a.ordem||0)-(+b.ordem||0)).map(l=>({hora:tx(l.hora),texto:tx(l.texto)})),
     atend:tx(u.atendidas),desabrig:n(u.desabrigados_txt,u.desabrigados),desaloj:n(u.desalojados_txt,u.desalojados),afet:n(u.afetados_txt,u.afetados),obitos:n(u.obitos_txt,u.obitos),apoio:n(u.pontos_apoio_txt,u.pontos_apoio),abrigos:n(u.abrigos_txt,u.abrigos),
     se:tx(u.se),ajuda:tx(u.ajuda),fonte:tx(u.fonte),feridos:n(u.feridos_txt,u.feridos),desaparec:n(u.desaparecidos_txt,u.desaparecidos),danosMat:tx(u.danos_materiais),locais:tx(u.locais_afetados),sitOp:tx(u.situacao_operacional),evento:tx(u.evento),cenario:tx(u.cenario),ocs,comDados:true}}
@@ -790,7 +790,7 @@ function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||
   if(nv(d.situacao_atual))L.push('SITUAÇÃO ATUAL: '+nv(d.situacao_atual));
   if(d.encerrada)L.push('STATUS: Encerrada');
   return L.join('\n')}
-const iaInfo=m=>((m.notas||[]).length?`<ul class="avisos">${m.notas.map(x=>`<li class="ia">✨ Conferido com o texto: ${esc(x)}</li>`).join('')}</ul>`:'')+((m.lixo||[]).length?`<ul class="avisos">${m.lixo.map(x=>`<li class="ia">✨ Não entrou como ocorrência: "${esc(x)}" (parece texto do informe, não um dano no terreno). Se for ocorrência, escreva no campo Ocorrências.</li>`).join('')}</ul>`:'')+(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
+const iaInfo=m=>((m.notas||[]).length?`<ul class="avisos">${m.notas.map(x=>`<li class="ia">✨ Conferido com o texto: ${esc(x)}</li>`).join('')}</ul>`:'')+((m.lixo||[]).length?`<ul class="avisos">${m.lixo.map(x=>`<li class="ia">✨ Não entrou como ocorrência: "${esc(x)}" (parece texto do informe, não um dano no terreno). Se for ocorrência, escreva no campo Ocorrências.</li>`).join('')}</ul>`:'')+(m.cont?`<div class="okmsg" style="font-weight:400">🔁 <b>Continuação do apoio</b>${m.cont.quando?' registrado em '+esc(m.cont.quando):''}. O painel vai mostrar os dois registros como o mesmo apoio.</div>`:'')+(m.sugCont?`<div class="card alerta" style="margin:6px 0">🔁 <b>${esc(m.sugCont.mun)}</b> tem ${/inform/i.test(m.sugCont.tipo)?'informe':'registro'} de ${esc(m.sugCont.quando)}. Este registro vai como <b>apoio novo</b>. Se for continuação daquele apoio, toque abaixo: os dados anteriores vêm para a conferência (o que você já mudou aqui se perde).<div class="acoes"><button class="b" data-a="virar-cont">🔁 É continuação</button></div></div>`:'')+(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
 const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(x=>x&&!/\bnome\b|secret[aá]ri|coordenada|\bgps\b|\blat(itude)?\b.*lon/i.test(x)).slice(0,6),iaq:iaq||''});
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
@@ -947,15 +947,21 @@ function travaEnergia(d,texto,meta){if(!d||!Array.isArray(d.itens))return;meta.n
     meta.notas.push('Total da '+f.dist[1]+' no estado ('+fmtN(f.v)+') incluído: estava no texto e a IA não lançou.')});
   const vistos=new Set();d.itens=d.itens.filter(x=>{if(x.tipo!=='energia')return true;const k=[norm(nv(x.municipio)||''),norm(nv(x.regiao)||''),norm(nv(x.distribuidora)||''),+x.ucs_sem_energia].join('|');if(vistos.has(k)){meta.notas.push('Item de energia repetido retirado ('+fmtN(x.ucs_sem_energia)+').');return false}vistos.add(k);return true})}
 const fmtN=v=>Number(v).toLocaleString('pt-BR');
-async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')limparOcs(j.dados,meta);if(item.modo!=='orgao'){travaEvidencia(j.dados,item.texto,meta);travaNumeros(j.dados,item.texto,meta)}
+async function conferirIA(item,j){if(j.dados&&!j._cru)j._cru=JSON.stringify(j.dados);const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')limparOcs(j.dados,meta);if(item.modo!=='orgao'){travaEvidencia(j.dados,item.texto,meta);travaNumeros(j.dados,item.texto,meta)}
   if(item.modo==='orgao'){travaEnergia(j.dados,item.texto,meta);const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
     ED=null;ED4=null;lerColadoApp(t);if(ED2){ED2._ia=meta;ED2._iaq=item.id;ED2._txt=item.texto;await ligarRespostas(ED2.itens);if(ED2)telaConfOrg()}return}
   travaSE(j.dados,item.texto,meta);
   if(item.modo==='atualizacao'){if(!S.rs.find(x=>x.id===item.alvo)){toast('A saída desta atualização não está mais neste aparelho');return}
     aplicarAtualizacao(item.alvo,item.hora||agora(),blocoAtuIA(j.dados,item.hora||agora()),false,item.coord||'',meta);return}
-  if(item.modo==='novo'&&!j.dados._trazido){j.dados._trazido=1;const P=await anteriorDoMunicipio(munOficial(nv(j.dados.municipio)));trazerAnterior(j.dados,P,meta)}
+  // continuação de apoio: escolhida no cartão 🔁 (traz os dados e liga os registros). Sem ela, só avisa se o município tem registro recente.
+  if(item.modo==='novo'&&!j.dados._trazido){j.dados._trazido=1;
+    if(item.cont){const mc=item.cont.mun;if(!nv(j.dados.municipio))j.dados.municipio=mc;
+      const mi=munOficial(nv(j.dados.municipio));if(mi&&norm(mi)!==norm(mc))meta.notas.push('Você escolheu continuar o apoio em '+mc+', mas o texto fala de '+mi+'. Confira o município.');
+      const P=await anteriorDoMunicipio(mc);if(P)trazerAnterior(j.dados,P,meta);j.dados._cont=(P&&P.id)||item.cont.id||'';j.dados._contQ=item.cont.quando||(P?dm(P.data):'')}
+    else{const mun=munOficial(nv(j.dados.municipio)),P=mun?await anteriorDoMunicipio(mun):null;if(P&&P.id)j.dados._sug={mun,id:P.id,quando:dm(P.data)+(P.hora?' às '+P.hora:''),tipo:P.tipo||''}}}
+  if(j.dados._cont)meta.cont={quando:j.dados._contQ||''};else if(j.dados._sug)meta.sugCont=j.dados._sug;
   const falta=[];const t=textoNovoIA(j.dados,falta);meta.faltando.push(...falta.filter(f=>!meta.faltando.some(x=>norm(x).includes(norm(f)))));
-  const R=camposIA(ler(t),j.dados);R._base=clone(R);ED=Object.assign(R,{_ia:meta,_iaq:item.id,_txt:item.texto});ED4=null;render()}
+  const R=camposIA(ler(t),j.dados);if(j.dados._cont)R.cont=j.dados._cont;R._base=clone(R);ED=Object.assign(R,{_ia:meta,_iaq:item.id,_txt:item.texto});ED4=null;render()}
 // o JSON da IA manda nos campos: o que ela deixou em branco fica em branco (o leitor de texto não adivinha)
 const NUM_IA={desabrigados:'desabrig',desalojados:'desaloj',afetados:'afet',obitos:'obitos',feridos:'feridos',desaparecidos:'desaparec',pontos_apoio:'apoio',abrigos:'abrigos'};
 function camposIA(R,d){R.ocs=(d.ocorrencias||[]).filter(o=>nv(o.descricao)).map(ocLinha);for(const k in NUM_IA)R[NUM_IA[k]]=d[k]===null||d[k]===undefined?'':String(d[k]);
@@ -1000,12 +1006,28 @@ const EX_IA={REDEC:'13h20 saímos da base na VTR ABT-12 com CAP BM Silva e SGT B
   CEMADEN:'Rio Paraíba do Sul em Barra Mansa 4,12 m às 14h15 (INEA), alerta 3,80 m, transbordamento 4,50 m. Chuva em Resende 32 mm na última hora, 96 mm em 24 h.',
   CESTAD:'Autorizados 200 kits de ajuda humanitária para Petrópolis, saem 15h. Ocorrência SISGEO C20260012345: deslizamento na Rua Teresa, sem vítimas.',
   CGREE:'Light: 12.300 UCs sem energia em Duque de Caxias (4%), previsão de restabelecimento 20h, bairros Pilar e Saracuruna.'};
+// 🔁 apoios dos últimos 14 dias (um por município, o mais recente), para a REDEC voltar e continuar
+let CONT_L=[];
+async function apoiosRecentes(){const lim=limiteVig(),meu=S.cfg.perfil==='REDEC'?String(S.cfg.redec):'',M={};
+  const pega=(mun,o)=>{if(!mun||(meu&&String(o.redec)!==meu))return;const k=norm(mun);if(!M[k]||M[k].q<o.q)M[k]=Object.assign({mun},o)};
+  S.rs.filter(r=>r.mun&&String(r.data)>=lim).forEach(r=>pega(r.mun,{id:r.id,redec:r.redec,tipo:r.tipo,data:r.data,hora:r.hora||'',status:r.status,cobrade:r.cobrade||'',q:r.data+' '+(r.hora||''),aberta:abertas().includes(r)}));
+  const D=await contexto14();if(D){const porId=Object.fromEntries((D.missoes||[]).map(m=>[String(m.missao_id),m]));
+    (D.municipios||[]).forEach(u=>{const m=porId[String(u.missao_id)];if(!m)return;const data=String(m.data).slice(0,10);if(data<lim)return;
+      pega(u.municipio,{id:String(m.missao_id),redec:String(+m.redec),tipo:m.tipo||'Mobilização',data,hora:String(m.hora_atualizacao||'').slice(0,5),status:m.status,cobrade:m.cobrade||u.cobrade||'',q:data+' '+String(m.hora_atualizacao||'').slice(0,5)})})}
+  return Object.values(M).filter(x=>!x.aberta).sort((a,b)=>a.q<b.q?1:-1).slice(0,12).map(x=>Object.assign(x,{rot:(/inform/i.test(x.tipo)?'informe de ':'mobilização de ')+dm(x.data)}))}
+async function cardCont(){if(modoIA()!=='novo')return;const L=await apoiosRecentes(),el=$('card-cont');if(!el)return;CONT_L=L;
+  if(!L.length){el.innerHTML='';return}
+  el.innerHTML=`<details class="card"${S.contAlvo?' open':''}><summary style="cursor:pointer;font-weight:700">🔁 Continuar um apoio (${L.length})</summary>
+  <p class="dica">A equipe voltou a um município para continuar o apoio? Toque em Continuar e escreva o boletim de hoje: a IA traz o que já estava registrado e o painel junta os dias.</p>
+  ${L.map((x,i)=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(x.mun)}</b> · ${esc(cap(x.rot))}${x.redec&&!(S.cfg.perfil==='REDEC')?' · REDEC '+esc(x.redec):''}${x.cobrade?' · '+esc(String(x.cobrade).replace(/^[\d.]+\s*[–-]\s*/,'')):''}${x.status==='Encerrada'?' · equipe retornou':''}</p>
+  <div class="acoes"><button class="b" data-a="cont-ini" data-i="${i}">🔁 Continuar</button></div></div>`).join('')}</details>`}
 const modoIA=()=>ehOrgao()?'orgao':ehAdm()&&S.iaTipoAdm==='orgao'?'orgao':'novo';
 function cardIA(){const pf=S.cfg.perfil,org=ehOrgao(),adm=ehAdm(),m=modoIA();
   const ex=org?EX_IA[pf]||'':m==='orgao'?EX_IA.CEMADEN+' '+EX_IA.CESTAD:EX_IA.REDEC;
   return`<section class="card"><h1>✨ ${org?'Novo lançamento':'Novo registro'}${org||adm?' <span class="perfil">'+esc(nomeOrgao())+'</span>':''}</h1>
   ${adm?`<div class="acoes seletor" role="group" aria-label="O que é este texto" style="margin:4px 0 8px"><button class="b" data-a="ia-tipo" data-v="novo" aria-pressed="${m==='novo'}">🚨 Boletim de REDEC</button><button class="b" data-a="ia-tipo" data-v="orgao" aria-pressed="${m==='orgao'}">📈 Dados de órgão</button></div>`:''}
   <p class="dica">Escreva, dite ou cole do seu jeito${m==='orgao'?' (texto do site, do WhatsApp, da planilha)':''}. Ex.: <i>${esc(ex)}</i> A IA preenche os campos e você confere antes de enviar.</p>
+  ${m==='novo'&&S.contAlvo?`<div class="okmsg" style="font-weight:400">🔁 <b>Continuação do apoio em ${esc(S.contAlvo.mun)}</b> (${esc(S.contAlvo.rot)}). Escreva o boletim de hoje: a IA traz o que já estava registrado. <button class="b" data-a="cont-sair" style="margin-top:6px">✕ Não é continuação</button></div>`:''}
   <textarea id="ia-texto" class="colar" style="min-height:24vh" placeholder="${m==='orgao'?'Cole ou escreva os dados…':'O que aconteceu…'}" aria-label="Texto">${esc(S.rascIA||'')}</textarea>
   <div class="acoes"><button class="b" data-a="ia-clip">📋 Colar</button><button class="b ia grande" data-a="ia-novo">✨ Estruturar</button></div>
   <p class="iainfo">${S.priv.on?'🔒 Proteção de nomes ligada. ':''}${org?'':'Para uma saída em andamento, use <b>➕ Atualizar</b> no cartão verde. '}Já veio pronto (bloco #DADOS${org?'':', #ATUALIZAÇÃO, "todas as ocorrências de X foram atendidas"'}, tabela do SISGEO ou da CGREE)? Cole aqui: entra direto, sem gastar a IA.</p>
@@ -1020,12 +1042,16 @@ let _rasc;document.addEventListener('input',e=>{if(e.target.id!=='ia-texto')retu
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
   if(a==='ia-novo'){const t=($('ia-texto')||{}).value?.trim()||'';if(t.length<10){toast('Escreva o que aconteceu');return}
     if(jaEstruturado(t)){lerColadoApp(t);if(ED||ED2||ED3){S.rascIA='';salvar()}return}
-    estruturar({id:uid(),modo:modoIA(),texto:t,em:Date.now(),estado:'espera'},b)}
+    estruturar({id:uid(),modo:modoIA(),texto:t,em:Date.now(),estado:'espera',cont:modoIA()==='novo'&&S.contAlvo?S.contAlvo:undefined},b);S.contAlvo=null}
   else if(a==='ia-tipo'){S.iaTipoAdm=b.dataset.v;salvar();const y=$('main').scrollTop;render();$('main').scrollTop=y}
   else if(a==='ia-atu'){const t=$('colar').value.trim(),co=($('atu-coord')||{}).value?.trim()||'';if(t.length<3){toast('Escreva o que aconteceu');return}
     if(co&&!lerCoord(co)){toast('Coordenadas não reconhecidas: use graus decimais (ex.: -22.54321, -44.12345)');return}
     estruturar({id:uid(),modo:'atualizacao',alvo:ED4.id,hora:$('atu-hora').value||agora(),coord:co,texto:t,em:Date.now(),estado:'espera'},b)}
   else if(a==='ia-clip'){try{const t=await navigator.clipboard.readText();if(t){const el=$('ia-texto');el.value=(el.value?el.value+'\n':'')+t;S.rascIA=el.value;salvar();toast('Colado')}else toast('Área de transferência vazia')}catch(_){$('ia-texto').focus();toast('Toque e segure na caixa e escolha Colar')}}
+  else if(a==='cont-ini'){const x=CONT_L[+b.dataset.i];if(!x)return;S.contAlvo=x;salvar();render();const t=$('ia-texto');if(t){t.scrollIntoView({block:'center'});t.focus()}}
+  else if(a==='cont-sair'){S.contAlvo=null;salvar();render()}
+  else if(a==='virar-cont'&&ED&&ED._iaq){const q=S.iaq.find(x=>x.id===ED._iaq),sg=ED._ia&&ED._ia.sugCont;if(!q||!q.res||!sg){toast('Não deu para refazer. Use 🔁 Continuar um apoio e estruture de novo.');return}
+    q.cont=sg;if(q.res._cru)q.res.dados=JSON.parse(q.res._cru);salvar();conferirIA(q,q.res)}
   else if(a==='iaq-conf'){const q=S.iaq.find(x=>x.id===id);if(q&&q.res)conferirIA(q,q.res)}
   else if(a==='iaq-ir'){const q=S.iaq.find(x=>x.id===id);if(q)estruturar(q,b)}
   else if(a==='iaq-livre'){const q=S.iaq.find(x=>x.id===id);if(!q)return;

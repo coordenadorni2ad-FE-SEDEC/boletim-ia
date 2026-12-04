@@ -541,9 +541,15 @@ function chipsEq(g){const a=g.a,f=a.f||{},c=[],G=a.icr?.grau||0;
   if(g.ativa)c.push(['EQUIPE EM CAMPO','ok']);else if(g.resp)c.push(['RESPOSTA EM CURSO','ok']);
   if(!c.length&&g.faixa==='a')c.push(['MONITORANDO','atencao']);
   return c.slice(0,3).map(([t,k])=>`<span class="chip chip--${k}">${esc(t)}</span>`).join('')}
-function cartaoMun(g,rot){const n=g.L.filter(m=>!m._vig).length,u=g.ult,bol=u.boletim||(PUBLICO||PERFIL?.perfil==='PAINEL'?'':(DADOS.municipios.find(x=>String(x.missao_id)===String(u.missao_id)&&x.texto_original)||{}).texto_original||'');
+// continuação de apoio: segue continua_de até o primeiro registro (o dia em que o apoio começou)
+let APOIO_REF=null,APOIO_ID={};
+function apoioDesde(L){if(APOIO_REF!==DADOS.missoes){APOIO_REF=DADOS.missoes;APOIO_ID=Object.fromEntries((DADOS.missoes||[]).map(x=>[String(x.missao_id),x]))}
+  let ini=null;for(const m of L){let x=m,n=0;while(x&&x.continua_de&&n<30){const p=APOIO_ID[String(x.continua_de)];if(!p)break;x=p;n++}
+    if(n&&(!ini||String(x.data)<String(ini.data)))ini=x}
+  return ini}
+function cartaoMun(g,rot){const ini=apoioDesde(g.L);const n=g.L.filter(m=>!m._vig).length,u=g.ult,bol=u.boletim||(PUBLICO||PERFIL?.perfil==='PAINEL'?'':(DADOS.municipios.find(x=>String(x.missao_id)===String(u.missao_id)&&x.texto_original)||{}).texto_original||'');
   return`<article class="eqm eqm--${g.faixa} f-${g.faixa}"><header><button class="eqm__nome" data-ir-mun="${esc(g.id)}" title="Abrir a ficha do município">${esc(g.nome)}</button><span class="eqm__n">${n?n+' '+(n>1?'boletins':'boletim')+' '+rot:'último de '+esc(dataBR(dataISO(g.ult.data)).slice(0,5))}</span></header>
-  <div class="eqm__sub">REDEC ${esc(g.redec)} · ${esc(REDECS[g.redec]?.[0]||'')}${g.ativa?` · 🚨 ${esc(g.ativa.vtr||'equipe')} em campo`:g.ult.tipo==='Informe'?' · 📨 informe do município':g.ult.status==='Encerrada'?' · equipe já retornou':''}</div>
+  <div class="eqm__sub">REDEC ${esc(g.redec)} · ${esc(REDECS[g.redec]?.[0]||'')}${g.ativa?` · 🚨 ${esc(g.ativa.vtr||'equipe')} em campo`:g.ult.tipo==='Informe'?' · 📨 informe do município':g.ult.status==='Encerrada'?' · equipe já retornou':''}${ini?' · 🔁 apoio desde '+esc(dataBR(dataISO(ini.data)).slice(0,5)):''}</div>
   <div class="eqm__chips">${chipsEq(g)}</div>
   <p class="eqm__txt">${esc(u.situacao_atual||'Sem situação informada.')}</p>
   <details data-eq-det="${esc(g.id)}"${EQ.abertos[g.id]?' open':''}><summary><span>Último: ${esc(hora(u.hora_atualizacao)||'—')} · ${esc(dataBR(dataISO(u.data)).slice(0,5))}</span><span class="eqm__ver">Ver linha do tempo</span></summary><ol class="eqm__lt">${linhaMun(g)||'<li>Sem linha do tempo.</li>'}</ol>${bol?`<details style="margin-top:6px"><summary><span class="eqm__ver">Ver boletim completo</span></summary><pre>${esc(bol)}</pre></details>`:''}</details></article>`}
