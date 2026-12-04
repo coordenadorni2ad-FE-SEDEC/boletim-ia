@@ -147,6 +147,19 @@ function seNorm(v){const n=norm(v);if(!n.trim()||/nao informad|sem informac|a co
   if(/avalia|estud|analis|pretende|intencao|vai decretar|deve decretar|pode decretar/.test(n))return'Em avaliação';
   if(/^\s*(nao|sem|n\/a)\b|nao (ha|vai|pretende|tem)|^(no momento|por enquanto|ainda),? nao\b/.test(n))return'Não';
   if(/^\s*sim|decret|nivel/.test(n))return'Sim'+nv;return cap(v.trim())}
+// código IBGE dos 92 municípios do RJ (os 2 primeiros dígitos, 33, ficam de fora)
+const IBGE_LISTA='00100Angra dos Reis|00159Aperibé|00209Araruama|00225Areal|00233Armação dos Búzios|00258Arraial do Cabo|00308Barra do Piraí|00407Barra Mansa|00456Belford Roxo|00506Bom Jardim|00605Bom Jesus do Itabapoana|00704Cabo Frio|00803Cachoeiras de Macacu|00902Cambuci|00936Carapebus|00951Comendador Levy Gasparian|01009Campos dos Goytacazes|01108Cantagalo|01157Cardoso Moreira|01207Carmo|01306Casimiro de Abreu|01405Conceição de Macabu|01504Cordeiro|01603Duas Barras|01702Duque de Caxias|01801Engenheiro Paulo de Frontin|01850Guapimirim|01876Iguaba Grande|01900Itaboraí|02007Itaguaí|02056Italva|02106Itaocara|02205Itaperuna|02254Itatiaia|02270Japeri|02304Laje do Muriaé|02403Macaé|02452Macuco|02502Magé|02601Mangaratiba|02700Maricá|02809Mendes|02858Mesquita|02908Miguel Pereira|03005Miracema|03104Natividade|03203Nilópolis|03302Niterói|03401Nova Friburgo|03500Nova Iguaçu|03609Paracambi|03708Paraíba do Sul|03807Paraty|03856Paty do Alferes|03906Petrópolis|03955Pinheiral|04003Piraí|04102Porciúncula|04110Porto Real|04128Quatis|04144Queimados|04151Quissamã|04201Resende|04300Rio Bonito|04409Rio Claro|04508Rio das Flores|04524Rio das Ostras|04557Rio de Janeiro|04607Santa Maria Madalena|04706Santo Antônio de Pádua|04755São Francisco de Itabapoana|04805São Fidélis|04904São Gonçalo|05000São João da Barra|05109São João de Meriti|05133São José de Ubá|05158São José do Vale do Rio Preto|05208São Pedro da Aldeia|05307São Sebastião do Alto|05406Sapucaia|05505Saquarema|05554Seropédica|05604Silva Jardim|05703Sumidouro|05752Tanguá|05802Teresópolis|05901Trajano de Moraes|06008Três Rios|06107Valença|06156Varre-Sai|06206Vassouras|06305Volta Redonda'.split('|'),MUN_IBGE=Object.fromEntries(IBGE_LISTA.map(x=>['33'+x.slice(0,5),x.slice(5)]));
+// protocolo do S2iD: UF-F-código IBGE-COBRADE sem pontos-data (ex.: RJ-F-3304508-13214-20261129)
+const RX_S2ID=/\b([A-Z]{2})\s*-?\s*F\s*-?\s*(\d{7})\s*-?\s*(\d{5})\s*-?\s*(\d{8})\b/i;
+const lerS2id=v=>{const m=String(v||'').match(RX_S2ID);return m?m[1].toUpperCase()+'-F-'+m[2]+'-'+m[3]+'-'+m[4]:''};
+function avisoS2id(v,mun){v=String(v||'').trim();if(!v)return'';const p=lerS2id(v);
+  if(!p)return'Protocolo do S2iD fora do formato RJ-F-3304508-13214-20261129 (UF-F-código IBGE-COBRADE-data). Confira.';
+  const [uf,,cod,,dt]=p.split('-'),dono=MUN_IBGE[cod];
+  if(uf!=='RJ')return'O protocolo do S2iD começa com '+uf+', não RJ. Confira.';
+  if(!dono)return'O código '+cod+' do protocolo do S2iD não é de município do RJ. Confira.';
+  if(mun&&norm(dono)!==norm(mun))return'O protocolo do S2iD é de '+dono+' (código '+cod+'), não de '+mun+'. Confira.';
+  const dd=new Date(dt.slice(0,4)+'-'+dt.slice(4,6)+'-'+dt.slice(6,8)+'T12:00');if(isNaN(dd)||dd.getDate()!==+dt.slice(6,8))return'A data no fim do protocolo do S2iD ('+dt+') não é válida. Confira.';
+  return''}
 // SE decretada (para o acompanhamento documental): diz que decretou, ou tem nº de decreto e não desistiu
 const seDecretada=R=>/^decretad/i.test(R.se||'')||!!(String(R.seDec||'').trim()&&!/desist|^n[aã]o|avalia/i.test(R.se||''));
 function simNao(v){const n=norm(v).trim();if(!n||/nao informad|sem informac|a confirmar|\[?confirmar/.test(n))return'';if(/^(nao|sem|n\/a)\b|nao (ha|vai|pretende|solicit)/.test(n))return'Não';if(/avalia|levantamento|analis/.test(n))return'Em avaliação';if(/^sim\b|solicit|precis/.test(n))return'Sim';return cap(v.trim())}
@@ -348,7 +361,7 @@ function ler(bruto){
     else if(NUMERICOS.includes(k))R[k]=/^(nao|sem|nenhum|zero)\b/.test(norm(v))?'0':v;
     else if(k==='se')R.se=seNorm(v);else if(k==='ajuda')R.ajuda=simNao(v);else if(k==='atend')R.atend=simNao(v);else if(k==='sgv')R.sgv=simNao(v);
     else if(k==='status')R.status=/encerr|finaliz|conclu/.test(norm(v))?'Encerrada':'Ativa';
-    else if(k==='seData')R.seData=dataISO(v)||v;else if(k==='sePrazo')R.sePrazo=(v.match(/\d+/)||[''])[0];
+    else if(k==='seData')R.seData=dataISO(v)||v;else if(k==='sePrazo')R.sePrazo=(v.match(/\d+/)||[''])[0];else if(k==='seS2id')R.seS2id=lerS2id(v)||v;
     else R[k]=v}
   if(!R.coord){const l=lin.find(l=>/coordenadas|localiza[cç][aã]o|\bgps\b|maps\./i.test(l)&&lerCoord(l));if(l)R.coord=l}
   if(R.coord){const c=lerCoord(R.coord);if(c)R.coord=fmtCoord(c)}
@@ -365,6 +378,7 @@ function avisos(R){const a=[];
   if(R.coord){const c=lerCoord(R.coord);if(!c)a.push('Coordenadas não reconhecidas: use graus decimais (ex.: -22.54321, -44.12345)');else if(!noRJ(c))a.push('As coordenadas caem fora do RJ: confira')}
   (R.ocs||[]).forEach(o=>{const c=ocCoord(o).c;if(c&&!noRJ(c))a.push('Coordenadas fora do RJ na ocorrência: '+o.slice(0,50))});
   if(!R.mun)a.push('Município não identificado. Escolha na lista.');
+  {const x=avisoS2id(R.seS2id,R.mun);if(x)a.push(x)}
   if(!R.redec)a.push('REDEC não identificada.');
   const rm=REDEC_DE(R.mun);if(R.mun&&rm&&R.redec&&rm!=R.redec)a.push(R.mun+' é da REDEC '+rm+' – '+REDECS[rm][0]+'.');
   if(S.cfg.redec&&R.redec&&S.cfg.redec!=R.redec)a.push('Seu código é da REDEC '+S.cfg.redec+'. Um registro da REDEC '+R.redec+' será recusado pela planilha (só o código ADMIN envia de outras REDECs).');
@@ -466,7 +480,7 @@ function lista(){const el=$('lista');if(!el)return;
 const OPC={sgv:['','Sim','Não'],se:['','Não','Em avaliação','Decretada – SE Nível I','Decretada – SE Nível II','Decretada','Desistiu'],ajuda:['','Não','Sim','Em avaliação'],atend:['','Sim','Não']};
 const CAMPOS_ED=[['tipo','Tipo','tipo'],['redec','REDEC','redec'],['data','Data','date'],['hora','Hora','time'],['mun','Município','mun','f'],['vtr','VTR','text','','mob'],['status','Status','status','','mob'],['equipe','Equipe','text','f','mob'],['locais','Locais afetados','text','f'],['coord','📍 Coordenadas do local (lat, lon)','coord','f'],['evento','Evento'],['cobrade','COBRADE'],
   ['desabrig','Desabrigados'],['desaloj','Desalojados'],['afet','Afetados'],['obitos','Óbitos'],['feridos','Feridos'],['desaparec','Desaparecidos'],['apoio','Pontos de apoio'],['abrigos','Abrigos'],
-  ['se','Situação de Emergência','opc'],['seDec','Nº do decreto de SE','text','','se'],['seData','Data do decreto','date','','se'],['sePrazo','Prazo do decreto (dias)','number','','se'],['seSei','Nº do processo SEI','text','','se'],['seS2id','Nº do protocolo no S2iD','text','','se'],['ajuda','Ajuda humanitária','opc'],['atend','Ocorrências atendidas?','opc'],['sgv','Vinculada a evento SISGEO?','opc'],['sge','Nº do evento SISGEO'],['sgo','Nº da(s) ocorrência(s) SISGEO'],['ocs','Ocorrências (uma por linha)','area','f'],['danosMat','Danos materiais','area','f'],['atual','Situação atual','area','f'],['fonte','Fonte','text','f']];
+  ['se','Situação de Emergência','opc'],['seDec','Nº do decreto de SE','text','','se'],['seData','Data do decreto','date','','se'],['sePrazo','Prazo do decreto (dias)','number','','se'],['seSei','Nº do processo SEI','text','','se'],['seS2id','Nº do protocolo no S2iD (ex.: RJ-F-3304508-13214-20261129)','text','','se'],['ajuda','Ajuda humanitária','opc'],['atend','Ocorrências atendidas?','opc'],['sgv','Vinculada a evento SISGEO?','opc'],['sge','Nº do evento SISGEO'],['sgo','Nº da(s) ocorrência(s) SISGEO'],['ocs','Ocorrências (uma por linha)','area','f'],['danosMat','Danos materiais','area','f'],['atual','Situação atual','area','f'],['fonte','Fonte','text','f']];
 function campo([k,rot,tp='text',larg='',so]){
   if(so==='mob'&&ED.tipo!=='Mobilização')return'';
   if(so==='se'&&!/^(decretad|sim)/i.test(ED.se||'')&&!ED.seDec&&!ED.seSei&&!ED.seS2id)return'';
@@ -600,7 +614,7 @@ function aplicarAtualizacao(id,hora,bruto,fim,coord,ia){
     else if(k==='se')val=seNorm(v);else if(['ajuda','atend','sgv'].includes(k))val=simNao(v);
     else if(k==='status')val=/encerr|finaliz|conclu/.test(norm(v))?'Encerrada':'Ativa';
     else if(k==='coord'){const c=lerCoord(v);if(!c)continue;val=fmtCoord(c)}
-    else if(k==='seData')val=dataISO(v)||v;else if(k==='sePrazo')val=(v.match(/d+/)||[''])[0];
+    else if(k==='seData')val=dataISO(v)||v;else if(k==='sePrazo')val=(v.match(/\d+/)||[''])[0];else if(k==='seS2id')val=lerS2id(v)||v;
     if(k==='status'&&R.tipo==='Informe')continue;
     if(String(R[k]??'')===val)continue;
     R[k]=val;mud.push((ROT_MUD[k]||k)+': '+val);if(TXT_CAMPO[k])trocaCampo(L,TXT_CAMPO[k],val);if(k==='atual'){mudouAtual=true;poeAtual(L,val)}}
@@ -806,7 +820,9 @@ const iaInfo=m=>((m.notas||[]).length?`<ul class="avisos">${m.notas.map(x=>`<li 
 const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(x=>x&&!/\bnome\b|secret[aá]ri|coordenada|\bgps\b|\blat(itude)?\b.*lon/i.test(x)).slice(0,6),iaq:iaq||''});
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
-function travaSE(d,texto,meta){const t=norm(texto),disse=/nivel\s*(i{1,2}|1|2|um|dois)\b|\bse\s*(i{1,2}|1|2)\b/.test(t);
+function travaSE(d,texto,meta){if(d){const p=lerS2id(texto);for(const o of [d,d.mudou])if(o&&nv(o.se_s2id))o.se_s2id=lerS2id(nv(o.se_s2id))||nv(o.se_s2id);
+    const alvo=d.mudou||d;if(p&&!nv(alvo.se_s2id)){alvo.se_s2id=p;meta.notas=meta.notas||[];meta.notas.push('Protocolo do S2iD '+p+' lido do texto.')}}
+  const t=norm(texto),disse=/nivel\s*(i{1,2}|1|2|um|dois)\b|\bse\s*(i{1,2}|1|2)\b/.test(t);
   for(const o of [d,d&&d.mudou])if(o&&/n[ií]vel/i.test(nv(o.se))&&!disse){o.se=nv(o.se).replace(/\s*[–-]?\s*SE\s*N[ií]vel.*$/i,'').replace(/\s*[–-]\s*$/,'')||'Sim';meta.faltando.unshift('nível da SE (a IA sugeriu um nível que o texto não diz)')}}
 const nIA=v=>v===null||v===undefined||v===''?'Não informado':String(v);
 function textoOrgaoIA(d){const L=['#DADOS'];
@@ -1050,11 +1066,14 @@ function folhaDoc(i){const x=DOC_L[i];if(!x)return;const op=['Decretada – SE N
   <label>Data do decreto<input id="doc-data" type="date" value="${esc(x.se_data||'')}"></label>
   <label>Prazo do decreto (dias)<input id="doc-prazo" type="number" inputmode="numeric" min="1" value="${esc(x.se_prazo||180)}"></label>
   <label>Nº do processo SEI<input id="doc-sei" value="${esc(x.se_sei||'')}"></label>
-  <label>Nº do protocolo no S2iD<input id="doc-s2id" value="${esc(x.se_s2id||'')}"></label></div>
+  <label>Nº do protocolo no S2iD<input id="doc-s2id" value="${esc(x.se_s2id||'')}" placeholder="RJ-F-3304508-13214-20261129" autocapitalize="characters"></label></div>
   <p class="dica">Sai da lista no fim do prazo (data do decreto + prazo). Se o município desistiu ou revogou, escolha "Desistiu".</p>
   <div class="acoes"><button class="b" data-a="fechar">Cancelar</button><button class="b ok" data-a="doc-salvar" data-i="${i}">✅ Salvar e enviar</button></div>`)}
 async function salvarDoc(i){const x=DOC_L[i];if(!x)return;const g=id=>(($(id)||{}).value||'').trim();
-  const v={se:g('doc-se'),seDec:g('doc-dec'),seData:g('doc-data'),sePrazo:g('doc-prazo'),seSei:g('doc-sei'),seS2id:g('doc-s2id')};fecha();
+  const v={se:g('doc-se'),seDec:g('doc-dec'),seData:g('doc-data'),sePrazo:g('doc-prazo'),seSei:g('doc-sei'),seS2id:lerS2id(g('doc-s2id'))||g('doc-s2id')};
+  const av=avisoS2id(v.seS2id,x.municipio),bt=document.querySelector('[data-a="doc-salvar"]');
+  if(av&&bt&&!bt.dataset.armed){bt.dataset.armed=1;bt.textContent='Salvar mesmo assim';toast(av);return}
+  fecha();
   let R=S.rs.find(r=>r.id===x.missao_id);
   if(!R||!(R.rev>(R.srev||0))){toast('Abrindo…');try{R=guardarCopia(daPlanilha(await getJ({so:'registro',id:x.missao_id})))}catch(e){if(!R){toast(e.message||'Sem conexão');return}}}
   const C=clone(R);C._id=R.id;Object.assign(C,v);C.linha||=[];C.ocs||=[];
