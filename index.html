@@ -463,9 +463,10 @@ function telaColar(){
   const pf=S.cfg.perfil;
   $('main').innerHTML=`${!S.cfg.url||!S.cfg.token?`<div class="card alerta"><b>Falta ligar a planilha.</b> Sem isso os registros ficam só neste aparelho.<div class="acoes"><button class="b pri" data-a="config">⚙️ Configurar agora</button></div></div>`:''}
   ${tiposMeus().includes('resposta')?'<div id="card-resp"></div>':''}
+  ${tiposMeus().includes('energia')&&pf!=='PAINEL'?'<div id="card-luz"></div>':''}
   ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':(ehOrgao()?'':barraAtalhos())+cardIAQ()+(ehOrgao()?'':cardSaidas()+'<div id="card-cont"></div><div id="card-doc"></div>')+cardIA()}
   <section class="card"><h2>Registros deste aparelho</h2><div id="lista"></div></section>`;
-  lista();if($('card-resp'))cardRespostas();if($('card-cont'))cardCont();if($('card-doc'))cardDoc();
+  lista();if($('card-resp'))cardRespostas();if($('card-luz'))cardLuz();if($('card-cont'))cardCont();if($('card-doc'))cardDoc();
 }
 const icone=r=>r.tipo==='Informe'?'📨':'🚨';
 const dm=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
@@ -894,6 +895,28 @@ const opcoesResp=l=>/desloc/i.test((l.extra||{}).categoria||'')?['Autorizado','E
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a="resp-st"]');if(!b)return;const l=RESP_AB[+b.dataset.i];if(!l)return;
   const x={_id:l.id||undefined,tipo:'resposta',municipio:l.municipio,munTxt:l.municipio,hora:isoLocal(new Date()),semHora:false,valor:'',unidade:'',texto:l.texto||'',extra:Object.assign({},l.extra,{status:b.dataset.st}),_atualiza:{de:l.extra.status||'',quando:l.hora}};
   ED=null;ED4=null;ED2={itens:[x],ignoradas:0};render()});
+/* ---------- energia: onde a última leitura ainda tem unidades sem energia ----------
+   Junta o que está neste aparelho e na planilha (últimos 3 dias); vale a leitura mais recente de cada município/região + distribuidora.
+   "Restabelecida" e "Novo número" gravam uma leitura NOVA (o painel guarda o pico e o gráfico). */
+let LUZ_AB=[];
+const vL=v=>typeof v==='number'?v:+String(v??'').replace(/\s/g,'').replace(/\.(?=\d{3}\b)/g,'').replace(',','.')||0;
+const chaveLuz=l=>{const e=l.extra||{};return[norm(l.municipio||''),norm(e.regiao||''),!l.municipio&&!e.regiao?'estado':'',norm(e.distribuidora||'')].join('|')};
+async function luzAberta(){const lim=Date.now()-3*864e5,L=[];
+  S.ls.filter(l=>l.tipo==='energia').forEach(l=>L.push({municipio:l.municipio||'',hora:l.hora,valor:l.valor,texto:l.texto||'',extra:l.extra||{},_t:tempo(l.hora)}));
+  const D=await contexto14();if(D)(D.lancamentos||[]).filter(l=>l.tipo==='energia').forEach(l=>L.push({municipio:l.municipio||'',hora:l.hora||l.recebido_em,valor:l.valor,texto:l.texto||'',extra:l.extra||{},_t:tempo(l.hora||l.recebido_em)}));
+  const ult={};L.filter(l=>l._t>=lim).forEach(l=>{const k=chaveLuz(l);if(!ult[k]||l._t>ult[k]._t)ult[k]=l});
+  return Object.values(ult).filter(l=>vL(l.valor)>0).sort((a,b)=>(a.municipio?0:1)-(b.municipio?0:1)||vL(b.valor)-vL(a.valor))}
+async function cardLuz(){const L=await luzAberta(),el=$('card-luz');if(!el)return;LUZ_AB=L;
+  if(!L.length){el.innerHTML='';return}
+  el.innerHTML=`<section class="card"><h2>⚡ Sem energia agora (${L.length})</h2><p class="dica">Última leitura de cada local (últimos 3 dias). Quando a energia voltar, toque em Restabelecida: vai uma leitura nova com 0 e o pico continua no painel.</p>${L.map((l,i)=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(l.municipio||rotFora(l))}</b>${l.extra.distribuidora?' · '+esc(l.extra.distribuidora):''} · <span class="st fila">${esc(fmtN(vL(l.valor)))} sem energia</span></p>
+    <p class="dica" style="margin:2px 0 6px">leitura de ${esc(dmhm(l.hora))}${l.texto?' · '+esc(l.texto):''}</p>
+    <div class="acoes"><button class="b" data-a="luz-ok" data-i="${i}">✅ Restabelecida</button><button class="b" data-a="luz-num" data-i="${i}">🔄 Novo número</button></div></div>`).join('')}</section>`}
+const itemLuz=(l,v,txt)=>({tipo:'energia',municipio:l.municipio||'',munTxt:l.municipio||'',hora:isoLocal(new Date()),semHora:false,valor:v,unidade:'UC',texto:txt,
+  extra:Object.assign({},l.extra,{pct:v===0?0:''}),_atualiza:{de:fmtN(vL(l.valor))+' sem energia',quando:l.hora}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a="luz-ok"],[data-a="luz-num"]');if(!b)return;const l=LUZ_AB[+b.dataset.i];if(!l)return;
+  if(b.dataset.a==='luz-num'){ED=null;ED4=null;ED2={itens:[itemLuz(l,vL(l.valor),'')],ignoradas:0};render();toast('Troque o número pelo de agora e envie');return}
+  if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Toque de novo: energia voltou em '+(l.municipio||rotFora(l));setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='✅ Restabelecida'}},4000);return}
+  ED=null;ED4=null;ED2={itens:[itemLuz(l,0,'Energia restabelecida')],ignoradas:0};enviarOrg()});
 /* ---------- situação que continua entre dias ----------
    Uma busca na planilha (a mesma leitura do painel, últimos 14 dias) serve para:
    o último boletim de cada município e as respostas (ajuda humanitária…) ainda não entregues. */
@@ -1534,7 +1557,7 @@ function verL(id){const r=S.ls.find(x=>x.id===id);if(!r)return;const [c,t]=estad
   folha(`<h2>${ICONE_T[r.tipo]||''} ${esc(r.municipio||(foraMun(r)?rotFora(r):'Estado (todos)'))} · ${esc(ROT_T[r.tipo]||r.tipo)}</h2>
   <p class="dica">${esc(r.orgao)} · ${esc(dmhm(r.hora))} · <span class="st ${c}">${t}</span>${r.erro&&c==='err'?'<br>Motivo: '+esc(r.erro):''}</p>
   <pre>${esc(linhas.join('\n')+(r.tipo==='sisgeo'&&e.missao_id?'\nVinculado a: '+e.missao_id:''))}</pre>
-  <div class="acoes"><button class="b" data-a="corrigir-l" data-id="${esc(r.id)}">✎ Corrigir</button><button class="b perigo" data-a="excluir-l" data-id="${esc(r.id)}">🗑️ Excluir</button><button class="b" data-a="fechar">Fechar</button></div>`)}
+  <div class="acoes">${r.tipo!=='imprensa'?`<button class="b pri" data-a="atualizar-l" data-id="${esc(r.id)}">🔄 Atualizar</button>`:''}<button class="b" data-a="corrigir-l" data-id="${esc(r.id)}">✎ Corrigir</button><button class="b perigo" data-a="excluir-l" data-id="${esc(r.id)}">🗑️ Excluir</button><button class="b" data-a="fechar">Fechar</button></div>`)}
 function telaImprensa(){if(S.cfg.perfil==='PAINEL'){toast('Este código é só de leitura (painel)');return}
   folha(`<h2>🔗 Link de imprensa ou rede social</h2><form class="form" id="f-imp">
   <label>Link<input name="url" type="url" required placeholder="https://…" autocomplete="off"></label>
@@ -1708,6 +1731,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   else if(a==='cancelar-org'){ED2=null;render()}
   else if(a==='tirar'){ED2.itens.splice(+b.dataset.i,1);if(!ED2.itens.length){ED2=null;render();toast('Nada para enviar')}else telaConfOrg()}
   else if(a==='ver-l')verL(id);
+  else if(a==='atualizar-l'){const r=S.ls.find(x=>x.id===id);if(!r)return;const x=clone(r),sit=['resposta','sisgeo'].includes(r.tipo);delete x.id;
+    // resposta e SISGEO mudam de situação no mesmo item; rio, chuva, energia… viram leitura nova (o painel guarda o histórico)
+    Object.assign(x,{hora:isoLocal(new Date()),semHora:false,_atualiza:{de:resumoL(r),quando:r.hora}});if(sit)x._id=r.id;
+    ED=null;ED4=null;ED2={itens:[x],ignoradas:0};fecha();render();toast(sit?'Mude a situação e envie':'Troque o que mudou e envie: vai como leitura nova')}
   else if(a==='corrigir-l'){const r=S.ls.find(x=>x.id===id);ED2={itens:[Object.assign(clone(r),{_id:r.id})]};fecha();render()}
   else if(a==='excluir-l'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Toque de novo para excluir';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🗑️ Excluir'}},3500);return}
     const r=S.ls.find(x=>x.id===id);if(r&&(r.srev||0)>0)S.lsDel.push(id);S.ls=S.ls.filter(x=>x.id!==id);salvar();fecha();lista();topo();sync(false);toast('Excluído'+(r&&r.srev?' (sai da planilha também)':''))}
