@@ -950,7 +950,7 @@ async function estruturar(item,btn){
     if(!S.iaq.some(q=>q.id===item.id))S.iaq.push(item);salvar();IA_OCUP=false;clearInterval(relogio);await conferirIA(item,j);if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=rot}}
   catch(e){IA_OCUP=false;clearInterval(relogio);if(btn&&btn.isConnected){btn.disabled=false;btn.innerHTML=rot}
     if(['rede','limite','ia'].includes(e.codigo)){guardarNaFila(item,e);if(item.modo==='novo'){S.rascIA='';salvar()}ED4=null;render();
-      folha(`<h2>${e.codigo==='rede'?'📵 Sem sinal agora':'⏳ A IA não respondeu agora'}</h2><p>${esc(ponto(e.message||''))}</p><p>O texto ficou guardado neste aparelho, no cartão <b>📝 Textos aguardando a IA</b>. Assim que der, o app estrutura sozinho e avisa para você conferir.</p><p class="dica">Se precisar enviar já, use <b>Enviar como texto livre</b> no cartão: vai para a conferência sem a IA.</p><div class="acoes"><button class="b pri" data-a="fechar">Entendi</button></div>`)}
+      folha(`<h2>${e.codigo==='rede'?'📵 Sem sinal agora':'⏳ A IA não respondeu agora'}</h2><p>${esc(ponto(e.message||''))}</p><p>O texto ficou guardado neste aparelho, no cartão <b>📝 Textos aguardando a IA</b>. Assim que der, o app estrutura sozinho e avisa para você conferir.</p>${item.modo==='orgao'?'':'<p class="dica">Se precisar enviar já, use <b>Enviar como texto livre</b> no cartão: vai para a conferência sem a IA.</p>'}${planoB(item.modo)}<div class="acoes"><button class="b pri" data-a="fechar">Entendi</button></div>`)}
     else toast(e.message||'Não foi possível usar a IA')}}
 // tenta de novo os textos guardados (quando volta o sinal e a cada minuto)
 async function processarFila(){if(IA_OCUP||!navigator.onLine||!S.cfg.url||!S.cfg.token)return;
@@ -966,7 +966,7 @@ const jaEstruturado=t=>temBloco(t)||!!lerTabelaEnergia(t)||!!lerTabelaSisgeo(t)|
 function cardIAQ(){if(!S.iaq.length)return'';
   return`<section class="card iaq"><h2>📝 Textos aguardando a IA ou a conferência (${S.iaq.length})</h2>${S.iaq.map(q=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(modoTxt(q))}</b> · ${esc(new Date(q.em).toTimeString().slice(0,5))} · <span class="st ${q.estado==='pronto'?'ok':q.estado==='erro'?'err':'fila'}">${q.estado==='pronto'?'✓ estruturado':q.estado==='erro'?'⚠️ recusado':'⏳ aguardando'}</span></p>
     <p class="dica" style="margin:2px 0 6px">${esc(q.texto.length>140?q.texto.slice(0,140)+'…':q.texto)}${q.erro&&q.estado!=='pronto'?'<br><i>'+esc(q.erro)+'</i>':''}</p>
-    <div class="acoes">${q.estado==='pronto'?`<button class="b ia" data-a="iaq-conf" data-id="${q.id}">✨ Conferir</button>`:`<button class="b ia" data-a="iaq-ir" data-id="${q.id}">✨ Estruturar agora</button>`}${q.modo==='orgao'?'':`<button class="b" data-a="iaq-livre" data-id="${q.id}">Enviar como texto livre</button>`}<button class="b perigo" data-a="iaq-apagar" data-id="${q.id}">🗑️</button></div></div>`).join('')}</section>`}
+    <div class="acoes">${q.estado==='pronto'?`<button class="b ia" data-a="iaq-conf" data-id="${q.id}">✨ Conferir</button>`:`<button class="b ia" data-a="iaq-ir" data-id="${q.id}">✨ Estruturar agora</button>`}${q.modo==='orgao'?'':`<button class="b" data-a="iaq-livre" data-id="${q.id}">Enviar como texto livre</button>`}${q.estado==='pronto'?'':`<button class="b" data-a="iaq-planob" data-id="${q.id}">🤖 Usar outra IA</button>`}<button class="b perigo" data-a="iaq-apagar" data-id="${q.id}">🗑️</button></div></div>`).join('')}</section>`}
 // exemplos do que cada perfil escreve
 const EX_IA={REDEC:'13h20 saímos da base na VTR ABT-12 com CAP BM Silva e SGT BM Souza para Barra Mansa, Vila Nova. 14h05 chegamos: deslizamento na Rua A, 3 casas interditadas, 12 desalojados.',
   CEMADEN:'Rio Paraíba do Sul em Barra Mansa 4,12 m às 14h15 (INEA), alerta 3,80 m, transbordamento 4,50 m. Chuva em Resende 32 mm na última hora, 96 mm em 24 h.',
@@ -1025,8 +1025,10 @@ const QUEM_PROMPT={REDEC:['REDECs','boletim de mobilização operacional ou info
   RIOS:['Rios (CEMADEN-RJ e FE-SEDEC)','nível por estação com todas as cotas, lido no INEA, no SGB/SACE ou na ANA'],
   CGREE:['CGREE','energia elétrica por distribuidora: UCs sem energia, % e previsão. A planilha da CGREE também pode ser colada direto, sem IA']};
 const botaoPrompt=k=>{const [quem,ass]=QUEM_PROMPT[k];return`<button class="b bp" data-a="${k==='REDEC'?'prompt':'prompt-org'}" data-p="${k}">🤖<span><b>Prompt ${esc(quem)}</b><small>${esc(ass)}</small></span></button>`};
+const promptsDe=modo=>modo==='orgao'?(S.cfg.perfil==='CEMADEN'?['CEMADEN','RIOS']:S.cfg.perfil==='CESTAD'?['SISGEO','CESTAD']:ehOrgao()?[S.cfg.perfil]:['SISGEO','CESTAD','CEMADEN','RIOS','CGREE']).filter(k=>QUEM_PROMPT[k]):['REDEC'];
+// plano B: quando a IA integrada não responde, copiar o prompt e usar a IA do celular (ChatGPT, Gemini…)
+const planoB=modo=>`<div class="planob"><p class="dica" style="margin:10px 0 6px"><b>Plano B, se não der para esperar:</b> copie o prompt, cole na IA do seu celular (ChatGPT, Gemini…), mande os fatos lá e cole a resposta aqui.</p><div class="menu">${promptsDe(modo).map(botaoPrompt).join('')}</div></div>`;
 function menu(){folha(`<h2>Menu</h2><div class="menu">
-  ${(ehOrgao()?(S.cfg.perfil==='CEMADEN'?['CEMADEN','RIOS']:S.cfg.perfil==='CESTAD'?['SISGEO','CESTAD']:[S.cfg.perfil]):ehAdm()?['REDEC','SISGEO','CESTAD','CEMADEN','RIOS','CGREE']:['REDEC','SISGEO']).map(botaoPrompt).join('')}
   ${podeRegistros()?'<button class="b" data-a="ativas">🟢 Saídas ativas</button><button class="b" data-a="registros">🗂️ Registros enviados (abrir e corrigir)</button>':''}
   <button class="b" data-a="imprensa">🔗 Enviar link de imprensa ou rede social</button>
   <a class="b" href="${linkPainel()}" target="_blank" rel="noopener">📊 Abrir o painel</a>
@@ -1034,8 +1036,7 @@ function menu(){folha(`<h2>Menu</h2><div class="menu">
   <button class="b" data-a="config">⚙️ Planilha e código de acesso</button>
   <button class="b" data-a="priv">🔒 Privacidade da IA (proteger nomes)</button>
   <button class="b" data-a="fechar">Fechar</button></div>
-  <p class="dica"><b>Piloto com IA integrada:</b> o boletim de REDEC não precisa mais de prompt. Escreva o fato na tela inicial e toque em ✨ Estruturar. Os prompts abaixo continuam valendo para os órgãos.</p>
-  <p class="dica">Cada prompt indica quem usa e o que ele cobre. Como usar: copie o prompt, cole na IA do seu celular (ChatGPT, Gemini, Claude…), dite ou cole os fatos lá, e traga a resposta pronta para cá. Colar de novo a mesma missão ou a mesma leitura atualiza o registro, não duplica.</p>`)}
+  <p class="dica"><b>A IA está dentro do app:</b> escreva ou cole os fatos na tela inicial e toque em ✨ Estruturar. Se a IA não responder, o app oferece o prompt para usar a IA do celular.</p>`)}
 function config(){const c=S.cfg;folha(`<h2>Planilha e código de acesso</h2><form class="form" id="f-cfg">
   <label>Endereço do Apps Script<input name="url" type="url" value="${esc(c.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
   <label>Código de acesso<input name="token" type="password" value="${esc(c.token)}" autocomplete="off"></label>
@@ -1597,6 +1598,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   else if(a==='corrigir'){fecha();maisRecente(id).then(r=>{if(!r)return;ED=Object.assign(clone(r),{_id:r.id,comDados:true});render()})}
   else if(a==='excluir'){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Toque de novo para excluir';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🗑️ Excluir'}},3500);return}
     const r=S.rs.find(x=>x.id===id);if(r&&(r.srev||0)>0)S.del.push(id);S.rs=S.rs.filter(x=>x.id!==id);salvar();fecha();lista();topo();sync(false);toast('Excluído'+(r&&r.srev?' (sai da planilha também)':''))}
+  else if(a==='iaq-planob'){const q=S.iaq.find(x=>x.id===id);if(q)folha(`<h2>🤖 Usar a IA do celular</h2><p>O texto continua guardado aqui. Copie o prompt, cole na IA do seu celular como primeira mensagem, mande o texto abaixo e cole a resposta na tela inicial.</p><pre style="white-space:pre-wrap;max-height:180px;overflow:auto">${esc(q.texto)}</pre>${planoB(q.modo)}<div class="acoes"><button class="b" data-a="fechar">Fechar</button></div>`)}
   else if(a==='prompt')copiar(P_IA,'Prompt copiado. Cole na sua IA como primeira mensagem.');
   else if(a==='config')config();
   else if(a==='sync'){fecha();sync(true)}
