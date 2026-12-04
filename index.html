@@ -791,7 +791,7 @@ function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||
   if(d.encerrada)L.push('STATUS: Encerrada');
   return L.join('\n')}
 const iaInfo=m=>((m.notas||[]).length?`<ul class="avisos">${m.notas.map(x=>`<li class="ia">✨ Conferido com o texto: ${esc(x)}</li>`).join('')}</ul>`:'')+((m.lixo||[]).length?`<ul class="avisos">${m.lixo.map(x=>`<li class="ia">✨ Não entrou como ocorrência: "${esc(x)}" (parece texto do informe, não um dano no terreno). Se for ocorrência, escreva no campo Ocorrências.</li>`).join('')}</ul>`:'')+(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
-const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(Boolean).slice(0,6),iaq:iaq||''});
+const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(x=>x&&!/\bnome\b|secret[aá]ri|coordenada|\bgps\b|\blat(itude)?\b.*lon/i.test(x)).slice(0,6),iaq:iaq||''});
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
 function travaSE(d,texto,meta){const t=norm(texto),disse=/nivel\s*(i{1,2}|1|2|um|dois)\b|\bse\s*(i{1,2}|1|2)\b/.test(t);
@@ -823,10 +823,38 @@ const EVID={se:[/decret|emergenc|\bse\b\s*(nivel|i{1,2}\b|[12]\b|[,.;:!]|$|(em|f
   ocorrencias_atendidas:[/atendid/,'ocorrências atendidas'],
   desabrigados:[/desabrig/,'desabrigados'],desalojados:[/desaloj/,'desalojados'],afetados:[/afetad|atingid/,'afetados'],
   obitos:[/obito|mort|falec|vitima fatal/,'óbitos'],feridos:[/ferid/,'feridos'],desaparecidos:[/desaparec/,'desaparecidos'],
-  pontos_apoio:[/ponto.{0,4}apoio/,'pontos de apoio'],abrigos:[/\babrig/,'abrigos']};
+  pontos_apoio:[/pontos?\s*(de|do|da)?\s*apoio/,'pontos de apoio'],abrigos:[/\babrig/,'abrigos']};
 function travaEvidencia(d,texto,meta){const t=norm(texto);meta.descartes=meta.descartes||[];
   for(const o of [d,d&&d.mudou])if(o)for(const k in EVID){const v=o[k];if(v===null||v===undefined||v==='')continue;
     if(!EVID[k][0].test(t)){meta.descartes.push(EVID[k][1]+' = "'+v+'"');o[k]=null}}}
+// danos humanos: família conta como 4 pessoas (convenção da SEDEC) e faixa ("40 a 50") vale o menor número.
+// Nas linhas "Nº de …:" do texto, a conta é feita aqui (soma os blocos de cada localidade) e manda no número da IA.
+const PESS_FAM=4;
+const ROT_DH={desabrigados:[/desabrigad/,'Desabrigados',1],desalojados:[/desalojad/,'Desalojados',1],afetados:[/afetad|atingid/,'Afetados',1],obitos:[/obitos?/,'Óbitos'],
+  feridos:[/ferid/,'Feridos'],desaparecidos:[/desaparecid/,'Desaparecidos'],pontos_apoio:[/pontos? de apoio/,'Pontos de apoio'],abrigos:[/abrigos?\b/,'Abrigos']};
+function lerQtd(v,fam){const t=norm(v).replace(/(\d)\.(\d{3})\b/g,'$1$2');let p=0,f=0,fx='',n=0;
+  t.replace(/(\d+)(?:\s*(?:a|ate|-|–|ou)\s*(\d+))?\s*(familias?|pessoas?)?/g,(m,a,b,u)=>{if(n++&&(!u||!fam))return m;if(b)fx=a+' a '+b;
+    if(fam&&u&&u.startsWith('famil'))f+=+a;else p+=+a;return m});
+  if(!n&&/\b(nenhum|nao ha|sem)\b/.test(t))n=1;
+  return n?{p,f,fx,tot:p+f*PESS_FAM}:null}
+function travaNumeros(d,texto,meta){if(!d)return;const o=d.mudou||d;meta.notas=meta.notas||[];
+  const lin=String(texto||'').split(/\n/).map(l=>norm(l).replace(/[*_]/g,'').trim());
+  for(const k in ROT_DH){const [re,rot,pess]=ROT_DH[k],fk=k+'_familias',iaFam=+(o[fk]||0);delete o[fk];if(d!==o)delete d[fk];
+    const partes=[];
+    for(const l of lin){const m=l.match(/^\W*n\W{0,3}\s*(?:de\s+)?([a-z ]+?)\s*(?:abert[oa]s)?\s*:\s*(.+)$/);if(!m||!re.test(m[1])||(k==='abrigos'&&/desabrig/.test(m[1])))continue;
+      const q=lerQtd(m[2],pess);if(q)partes.push(q)}
+    if(partes.length){const tot=partes.reduce((s,q)=>s+q.tot,0),ex=[];
+      partes.forEach(q=>{if(q.f)ex.push(q.f+(q.f>1?' famílias':' família')+' × '+PESS_FAM+' = '+q.f*PESS_FAM);if(q.p)ex.push((q.fx?'faixa '+q.fx+' → ':'')+q.p+(pess?' pessoas':''))});
+      const antes=o[k],usou=partes.some(q=>q.f||q.fx);
+      if(+antes!==tot||(antes===null||antes===undefined||antes==='')){o[k]=tot;if(tot||antes)meta.notas.push(rot+': '+tot+(usou?' ('+ex.join(' + ')+')':'')+(antes!==null&&antes!==undefined&&antes!==''?'; a IA tinha posto '+antes:'')+'.')}
+      else if(usou)meta.notas.push(rot+': '+tot+' ('+ex.join(' + ')+').');continue}
+    if(pess&&iaFam>0){const p=+(o[k]||0);o[k]=p+iaFam*PESS_FAM;meta.notas.push(rot+': '+o[k]+' ('+iaFam+(iaFam>1?' famílias':' família')+' × '+PESS_FAM+(p?' + '+p+' pessoas':'')+').')}}
+  // mais de um COBRADE no texto: o lançamento guarda o principal; os outros vão para o campo Evento
+  const cods=[...new Set((String(texto||'').match(/\b\d\.\d\.\d\.\d\.\d\b/g)||[]))];
+  if(cods.length>1&&nv(o.cobrade)){const fora=cods.filter(c=>!nv(o.cobrade).includes(c));
+    const desc=fora.map(c=>{const l=String(texto).split(/\n/).find(x=>x.includes(c))||'';const nome=(l.split(c)[1]||'').replace(/^[\s—–:-]+/,'').trim(),loc=(l.split(c)[0].match(/COBRADE\W*([^:]+?)\s*:/i)||[])[1];
+      return c+(nome?' – '+nome:'')+(loc?' ('+loc.replace(/^[\s—–-]+/,'').trim()+')':'')});
+    if(desc.length){const ev=nv(o.evento);o.evento=(ev?ev+'; ':'')+'também '+desc.join('; ');meta.notas.push('O texto cita mais de um COBRADE. Ficou '+nv(o.cobrade)+'; '+desc.join('; ')+' foi para o campo Evento.')}}}
 async function cardRespostas(){const el=$('card-resp');if(!el)return;const L=await respostasAbertas();if(!$('card-resp'))return;RESP_AB=L;
   if(!L.length){$('card-resp').innerHTML='';return}
   $('card-resp').innerHTML=`<section class="card"><h2>🚚 Ajudas e respostas em andamento (${L.length})</h2><p class="dica">Toque para mudar a situação. Vai para a conferência antes de enviar.</p>${L.map((l,i)=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(l.municipio)}</b> · ${esc(l.extra.categoria||'')} · <span class="st fila">${esc(l.extra.status||'')}</span></p>
@@ -919,7 +947,7 @@ function travaEnergia(d,texto,meta){if(!d||!Array.isArray(d.itens))return;meta.n
     meta.notas.push('Total da '+f.dist[1]+' no estado ('+fmtN(f.v)+') incluído: estava no texto e a IA não lançou.')});
   const vistos=new Set();d.itens=d.itens.filter(x=>{if(x.tipo!=='energia')return true;const k=[norm(nv(x.municipio)||''),norm(nv(x.regiao)||''),norm(nv(x.distribuidora)||''),+x.ucs_sem_energia].join('|');if(vistos.has(k)){meta.notas.push('Item de energia repetido retirado ('+fmtN(x.ucs_sem_energia)+').');return false}vistos.add(k);return true})}
 const fmtN=v=>Number(v).toLocaleString('pt-BR');
-async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')limparOcs(j.dados,meta);if(item.modo!=='orgao')travaEvidencia(j.dados,item.texto,meta);
+async function conferirIA(item,j){const meta=metaIA(j,item.id);normIA(j.dados);if(item.modo!=='orgao')limparOcs(j.dados,meta);if(item.modo!=='orgao'){travaEvidencia(j.dados,item.texto,meta);travaNumeros(j.dados,item.texto,meta)}
   if(item.modo==='orgao'){travaEnergia(j.dados,item.texto,meta);const t=textoOrgaoIA(j.dados);if(!lerDados(t).length){toast('A IA não encontrou dados de órgão neste texto (rio, chuva, resposta, SISGEO ou energia)');return}
     ED=null;ED4=null;lerColadoApp(t);if(ED2){ED2._ia=meta;ED2._iaq=item.id;ED2._txt=item.texto;await ligarRespostas(ED2.itens);if(ED2)telaConfOrg()}return}
   travaSE(j.dados,item.texto,meta);

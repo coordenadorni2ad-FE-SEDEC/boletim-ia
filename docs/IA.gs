@@ -235,14 +235,16 @@ function iaPrompt_(modo, ctx) {
     '- Horas no formato HH:MM (24 h). "agora" = ' + agora + '. Datas dd/mm/aaaa.',
     '- Frases curtas, tom institucional, terceira pessoa, sem emojis e sem markdown.',
     '- Coordenadas em graus decimais, só se estiverem no texto (graus/minutos/segundos ou link de mapa: converta). No RJ latitude e longitude são negativas. Nunca estime pelo nome do lugar.',
-    '- COBRADE com código e nome (ex.: 1.3.2.1.4 – Chuvas Intensas), só se o tipo de desastre estiver claro no texto. Na dúvida, null.',
+    '- COBRADE com código e nome (ex.: 1.3.2.1.4 – Chuvas Intensas), só se o tipo de desastre estiver claro no texto. Na dúvida, null. Com mais de um tipo de desastre, cobrade = o principal (o de mais danos às pessoas) e os outros vão em evento, com a localidade.',
     '- se, ajuda_humanitaria e ocorrencias_atendidas: só preencha se o texto falar disso. se = "Não", "Sim", "Sim – SE Nível I", "Sim – SE Nível II" ou "Em avaliação". "Vai decretar SE" sem nível = "Sim". Nunca escolha um nível de SE que não foi dito. ajuda_humanitaria e ocorrencias_atendidas = "Sim", "Não" ou "Em avaliação".',
     '- desabrigados, desalojados e afetados são números diferentes: nunca copie um no outro.',
+    '- Esses três campos contam PESSOAS. Quando o texto der FAMÍLIAS, ponha o número de famílias em desabrigados_familias, desalojados_familias ou afetados_familias e só as pessoas citadas no campo de pessoas (o app converte família em 4 pessoas). Nunca some famílias com pessoas.',
+    '- Com várias localidades, some os números de todas elas. Faixa ("cerca de 40 a 50"): use o menor número. "Cerca de 18" = 18.',
     '- Casas ou imóveis interditados, danificados ou destruídos vão em danos_materiais (e na ocorrência).',
     '- ocorrencias (e novas_ocorrencias) = só danos ou eventos no terreno (deslizamento, alagamento, inundação, queda de árvore, imóvel interditado, via bloqueada…), com o local quando houver. Nunca cabeçalho, data de envio ou recebimento, pedido de confirmação ou observação geral.',
     '- fonte = quem passou a informação (ex.: "Coordenador municipal de Defesa Civil"), só se o texto disser. Nunca a própria REDEC.',
     '- Nomes de pessoas podem vir trocados por marcadores como [P1]; copie os marcadores exatamente como estão.',
-    '- Em "faltando", liste em até 5 itens curtos o que um boletim completo precisaria e o texto não trouxe.'
+    '- Em "faltando", liste em até 5 itens curtos o que um boletim completo precisaria e o texto não trouxe. Não liste nomes de pessoas nem coordenadas.'
   ];
   if (modo === 'atualizacao') {
     var s = ctx.saida || {};
@@ -285,7 +287,8 @@ var IA_FATO = {
 var IA_ENUM_SE = iaS_('string');
 var IA_ENUM_SN = iaS_('string');
 
-var IA_CAMPOS_NUM = ['desabrigados', 'desalojados', 'afetados', 'obitos', 'feridos', 'desaparecidos', 'pontos_apoio', 'abrigos'];
+var IA_CAMPOS_NUM = ['desabrigados', 'desalojados', 'afetados', 'obitos', 'feridos', 'desaparecidos', 'pontos_apoio', 'abrigos',
+  'desabrigados_familias', 'desalojados_familias', 'afetados_familias'];
 
 var IA_SCHEMA_NOVO = (function () {
   var p = {
