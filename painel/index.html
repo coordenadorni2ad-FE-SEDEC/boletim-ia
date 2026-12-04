@@ -284,7 +284,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <label>Município <select id="f-munsel"></select></label>
   <label>Missões <select id="f-status"><option value="">Todas</option><option value="Ativa">Somente ativas</option></select></label>
   <label>Ocorrências <select id="f-oc"><option value="">Todas</option><option value="Pendente">Em aberto</option></select></label>
-  <label class="vig" title="Inclui o que segue valendo de dias anteriores (até 14 dias antes do período): a última situação de cada município, missões ainda ativas, ajudas e respostas não entregues e as reportagens do evento"><input type="checkbox" id="f-vig" checked> Situação vigente</label>
+  <label class="vig" title="Inclui o que segue valendo de dias anteriores (até 14 dias antes do período): a última situação de cada município, missões ainda ativas, ajudas e respostas não entregues, municípios ainda sem energia e as reportagens do evento"><input type="checkbox" id="f-vig" checked> Situação vigente</label>
   <span id="f-mun"></span>
   <button class="botao-limpar" id="f-limpar">Limpar filtros</button>
 </section>
@@ -495,7 +495,11 @@ function filtrados(){
     const ultR={};lsTodos.filter(l=>l.tipo==='resposta'&&l._s>=ivig&&(!fim||l._s<=fim)).forEach(l=>{const k=chaveR(l);if(!ultR[k]||l._t>ultR[k]._t)ultR[k]=l});
     const respVig=Object.values(ultR).filter(l=>noP(l._s)||!/entreg|cancel|conclu/i.test((l.extra||{}).status||''));
     const impVig=lsTodos.filter(l=>l.tipo==='imprensa'&&l._s>=ivig&&l._s<ini);
-    ls=ls.filter(l=>l.tipo!=='resposta').concat(respVig,impVig).map(l=>l._s<ini?{...l,_vig:true}:l);
+    // energia: a última leitura de cada município + distribuidora segue valendo até chegar uma leitura com 0
+    const chaveE=l=>l._id+'|'+norm((l.extra||{}).distribuidora||'');
+    const ultE={};lsTodos.filter(l=>l.tipo==='energia'&&l._s>=ivig&&(!fim||l._s<=fim)).forEach(l=>{const k=chaveE(l);if(!ultE[k]||l._t>ultE[k]._t)ultE[k]=l});
+    const enVig=Object.values(ultE).filter(l=>l._s<ini&&(vnum(l.valor)||0)>0);
+    ls=ls.filter(l=>l.tipo!=='resposta').concat(respVig,impVig,enVig).map(l=>l._s<ini?{...l,_vig:true}:l);
   }
   const al=(D.alertas||[]).filter(x=>x&&x.t&&!x.erro).map(x=>{const d=dt(x.t);return{...x,_t:d,_s:d?locStr(d):'',_ids:new Set((x.muns||[]).map(n=>ID_POR_NOME[norm(n)]).filter(Boolean))}}).filter(x=>noP(x._s)&&(!F.redec||(x.muns||[]).some(n=>MUN_REDEC[norm(n)]===+F.redec)));
   // ocorrências do SISGEO lançadas no Boletim de Campo (com vínculo opcional a uma saída ou informe de REDEC)
@@ -931,8 +935,8 @@ function barras(el,lin,acento){const mx=Math.max(1,...lin.map(l=>l[1]));$(el).in
 function desenhar(){
   if(!DADOS||!GEO)return;
   $('aviso-demo').hidden=!demo;selo();
-  {const R0=filtrados(),nM=R0.ms.filter(m=>m._vig),nAt=nM.filter(m=>m.status==='Ativa'&&m.tipo!=='Informe').length,nMun=new Set(R0.us.filter(u=>u._m&&u._m._vig).map(u=>u._id)).size,nR=R0.ls.filter(l=>l._vig&&l.tipo==='resposta').length,nI=R0.ls.filter(l=>l._vig&&l.tipo==='imprensa').length,av=$('aviso-vig');
-    const p=[nMun&&nMun+' município(s) pelo último boletim',nAt&&nAt+' missão(ões) ainda ativa(s)',nR&&nR+' ajuda(s) ou resposta(s) ainda não entregue(s)',nI&&nI+' reportagem(ns) do evento'].filter(Boolean);
+  {const R0=filtrados(),nM=R0.ms.filter(m=>m._vig),nAt=nM.filter(m=>m.status==='Ativa'&&m.tipo!=='Informe').length,nMun=new Set(R0.us.filter(u=>u._m&&u._m._vig).map(u=>u._id)).size,nR=R0.ls.filter(l=>l._vig&&l.tipo==='resposta').length,nI=R0.ls.filter(l=>l._vig&&l.tipo==='imprensa').length,nE=new Set(R0.ls.filter(l=>l._vig&&l.tipo==='energia').map(l=>l._id)).size,av=$('aviso-vig');
+    const p=[nMun&&nMun+' município(s) pelo último boletim',nAt&&nAt+' missão(ões) ainda ativa(s)',nR&&nR+' ajuda(s) ou resposta(s) ainda não entregue(s)',nE&&nE+' município(s) ainda sem energia pela última leitura da CGREE',nI&&nI+' reportagem(ns) do evento'].filter(Boolean);
     av.hidden=!(F.vig&&R0.ivig&&p.length);if(!av.hidden)av.innerHTML='<b>Situação vigente.</b> Além do período escolhido, o painel inclui o que segue valendo desde '+dataBR(R0.ivig.slice(0,10)).slice(0,5)+': '+p.join(', ')+'. Cada item mostra a data do último registro. Desmarque “Situação vigente” para ver só o período.'}
   rotuloPeriodo();
   $('rodape-fonte').textContent=demo?'Fonte: dados de demonstração (fictícios)':'Fonte: Boletim de Campo (REDECs, CEMADEN-RJ, CGREE, CESTAD, FE-SEDEC) e alertas da FE-SEDEC';
