@@ -285,11 +285,13 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <label>Missões <select id="f-status"><option value="">Todas</option><option value="Ativa">Somente ativas</option></select></label>
   <label>Ocorrências <select id="f-oc"><option value="">Todas</option><option value="Pendente">Em aberto</option></select></label>
   <label class="vig" title="Inclui o que segue valendo de dias anteriores (até 14 dias antes do período): a última situação de cada município, missões ainda ativas, ajudas e respostas não entregues, municípios ainda sem energia e as reportagens do evento"><input type="checkbox" id="f-vig" checked> Situação vigente</label>
+  <label class="vig" title="Mostra também o que foi lançado com o código de teste, marcado com 🧪. Desmarcado, o painel mostra só os registros reais."><input type="checkbox" id="f-teste"> 🧪 Mostrar testes</label>
   <span id="f-mun"></span>
   <button class="botao-limpar" id="f-limpar">Limpar filtros</button>
 </section>
 <main>
   <p class="aviso aviso-vig" id="aviso-vig" hidden></p>
+  <p class="aviso aviso-vig" id="aviso-teste" hidden style="border-color:#6d28d9"></p>
   <p class="aviso" id="aviso-demo" hidden><b>Dados de demonstração.</b> O painel ainda não está ligado à planilha das mobilizações; os números abaixo são fictícios. Configure em <a href="#" data-ir="fonte">Fonte de dados</a>.</p>
   <section class="painel-aba" data-aba="geral">
     <div class="kpis" id="kpis"></div>
@@ -386,7 +388,7 @@ const MUN_REDEC={};for(const k in REDECS)for(const m of REDECS[k][1])MUN_REDEC[n
 let GEO=null,ID_POR_NOME={},NOME_POR_ID={},CENTRO={};
 let DADOS=null,demo=true,alDe='';
 const VIG_DIAS=14; // situação vigente: o que segue valendo dos 14 dias antes do período
-const F={vig:true,periodo:7,de:'',ate:'',das:'',as:'',redec:'',status:'',oc:'',mun:null,mapa:'indice',pontos:true,vtr:true};
+const F={teste:false,vig:true,periodo:7,de:'',ate:'',das:'',as:'',redec:'',status:'',oc:'',mun:null,mapa:'indice',pontos:true,vtr:true};
 /* link vindo do app: #fonte=<url>&cod=<código> liga o painel sem digitar nada */
 (()=>{try{const q=new URLSearchParams(location.hash.slice(1)),u=q.get('fonte'),c=q.get('cod');if(u&&c){ls.set('iapiloto-fonte',{url:u,cod:c});history.replaceState(null,'',location.pathname+location.search)}}catch(_){}})();
 /* Fonte padrão: quem abre o endereço já vê os dados (código PAINEL, só leitura). */
@@ -426,8 +428,8 @@ async function carregar(){
   st.dataset.estado='';st.textContent='Atualizando…';
   alDe=deBusca();const t0=performance.now();
   // abre na hora com os últimos dados guardados neste aparelho e atualiza por trás
-  if(!DADOS){const g=ls.get('iapiloto-painel-ultimo',null);if(g&&g.cod===CFG.cod&&g.url===CFG.url&&(g.de||'')<=alDe&&g.j){DADOS=g.j;PERFIL=g.j.perfil?{perfil:g.j.perfil,redec:g.j.redec}:null;demo=false;st.textContent='Dados de '+new Date(g.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · atualizando…';desenhar()}}
-  const ler=async(c)=>{let ult;for(let i=0;i<2;i++){try{const r=await fetch(c.url+(c.url.includes('?')?'&':'?')+'t='+encodeURIComponent(c.cod)+(alDe?'&de='+alDe:'')+'&leve=1&_='+Date.now(),{cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.erro||'resposta inválida');return j}catch(e){ult=e;if(/c[oó]digo/i.test(e.message||''))break;await new Promise(r=>setTimeout(r,1500))}}throw ult};
+  if(!DADOS){const g=ls.get('iapiloto-painel-ultimo',null);if(g&&g.cod===CFG.cod&&g.url===CFG.url&&(g.de||'')<=alDe&&!!g.teste===!!F.teste&&g.j){DADOS=g.j;PERFIL=g.j.perfil?{perfil:g.j.perfil,redec:g.j.redec}:null;demo=false;st.textContent='Dados de '+new Date(g.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · atualizando…';desenhar()}}
+  const ler=async(c)=>{let ult;for(let i=0;i<2;i++){try{const r=await fetch(c.url+(c.url.includes('?')?'&':'?')+'t='+encodeURIComponent(c.cod)+(alDe?'&de='+alDe:'')+(F.teste?'&teste=1':'')+'&leve=1&_='+Date.now(),{cache:'no-store'});const j=await r.json();if(!j.ok)throw new Error(j.erro||'resposta inválida');return j}catch(e){ult=e;if(/c[oó]digo/i.test(e.message||''))break;await new Promise(r=>setTimeout(r,1500))}}throw ult};
   try{
     let j;
     try{j=await ler(CFG)}
@@ -436,7 +438,7 @@ async function carregar(){
       if(PUBLICO||!FONTE_PADRAO.url)throw e;
       $('cf-msg').textContent='O código guardado neste aparelho não funcionou ('+(e.message||e)+'). Mostrando a visão pública.';
       CFG=Object.assign({},FONTE_PADRAO);PUBLICO=true;ls.set('iapiloto-fonte',{url:'',cod:''});j=await ler(CFG)}
-    PERFIL=j.perfil?{perfil:j.perfil,redec:j.redec}:null;if(PUBLICO||j.perfil==='PAINEL')(j.missoes||[]).forEach(m=>{m.equipe='restrito';m.operador='';m.boletim=''});DADOS=j;demo=false;st.dataset.estado='ok';{const tx=JSON.stringify(j);if(tx.length<4e6)ls.set('iapiloto-painel-ultimo',{cod:CFG.cod,url:CFG.url,de:alDe,t:Date.now(),j});const dg=j.diag;st.title='Leitura: '+Math.round(performance.now()-t0)+' ms no total'+(dg?' · planilha '+dg.ms+' ms ('+dg.origem+') · '+dg.kb+' KB':' · planilha com o código antigo (sem cache)')};st.textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    PERFIL=j.perfil?{perfil:j.perfil,redec:j.redec}:null;if(PUBLICO||j.perfil==='PAINEL')(j.missoes||[]).forEach(m=>{m.equipe='restrito';m.operador='';m.boletim=''});DADOS=j;demo=false;st.dataset.estado='ok';{const tx=JSON.stringify(j);if(tx.length<4e6)ls.set('iapiloto-painel-ultimo',{cod:CFG.cod,url:CFG.url,de:alDe,teste:F.teste,t:Date.now(),j});const dg=j.diag;st.title='Leitura: '+Math.round(performance.now()-t0)+' ms no total'+(dg?' · planilha '+dg.ms+' ms ('+dg.origem+') · '+dg.kb+' KB':' · planilha com o código antigo (sem cache)')};st.textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   }catch(e){
     st.dataset.estado='erro';st.textContent='Sem conexão com a planilha';$('cf-msg').textContent='Não foi possível ler a planilha: '+(e.message||e)+'. Tente Atualizar em instantes.';
     if(!DADOS){DADOS={ok:true,missoes:[],municipios:[],ocorrencias:[],linha_tempo:[],lancamentos:[],alertas:[]};demo=false}
@@ -553,7 +555,7 @@ function apoioDesde(L){if(APOIO_REF!==DADOS.missoes){APOIO_REF=DADOS.missoes;APO
     if(n&&(!ini||String(x.data)<String(ini.data)))ini=x}
   return ini}
 function cartaoMun(g,rot){const ini=apoioDesde(g.L);const n=g.L.filter(m=>!m._vig).length,u=g.ult,bol=u.boletim||(PUBLICO||PERFIL?.perfil==='PAINEL'?'':(DADOS.municipios.find(x=>String(x.missao_id)===String(u.missao_id)&&x.texto_original)||{}).texto_original||'');
-  return`<article class="eqm eqm--${g.faixa} f-${g.faixa}"><header><button class="eqm__nome" data-ir-mun="${esc(g.id)}" title="Abrir a ficha do município">${esc(g.nome)}</button><span class="eqm__n">${n?n+' '+(n>1?'boletins':'boletim')+' '+rot:'último de '+esc(dataBR(dataISO(g.ult.data)).slice(0,5))}</span></header>
+  return`<article class="eqm eqm--${g.faixa} f-${g.faixa}"><header><button class="eqm__nome" data-ir-mun="${esc(g.id)}" title="Abrir a ficha do município">${g.L.some(m=>String(m.ambiente||'')==='TESTE')?'🧪 ':''}${esc(g.nome)}</button><span class="eqm__n">${n?n+' '+(n>1?'boletins':'boletim')+' '+rot:'último de '+esc(dataBR(dataISO(g.ult.data)).slice(0,5))}</span></header>
   <div class="eqm__sub">REDEC ${esc(g.redec)} · ${esc(REDECS[g.redec]?.[0]||'')}${g.ativa?` · 🚨 ${esc(g.ativa.vtr||'equipe')} em campo`:g.ult.tipo==='Informe'?' · 📨 informe do município':g.ult.status==='Encerrada'?' · equipe já retornou':''}${g.concl?' · 🏁 apoio concluído em '+esc(dataBR(dataISO(g.concl)).slice(0,5))+(ini?', iniciado em '+esc(dataBR(dataISO(ini.data)).slice(0,5)):''):ini?' · 🔁 apoio em curso desde '+esc(dataBR(dataISO(ini.data)).slice(0,5)):''}</div>
   <div class="eqm__chips">${chipsEq(g)}</div>
   <p class="eqm__txt">${esc(u.situacao_atual||'Sem situação informada.')}</p>
@@ -935,6 +937,8 @@ function barras(el,lin,acento){const mx=Math.max(1,...lin.map(l=>l[1]));$(el).in
 function desenhar(){
   if(!DADOS||!GEO)return;
   $('aviso-demo').hidden=!demo;selo();
+  {const R0=filtrados(),tst=x=>String((x&&x.ambiente)||'')==='TESTE',nT=R0.ms.filter(tst).length+R0.ls.filter(tst).length,at=$('aviso-teste'),cT=PERFIL&&PERFIL.perfil==='TESTE';
+    at.hidden=!(nT||cT);if(!at.hidden)at.innerHTML='<b>🧪 Ambiente de teste.</b> '+(nT?nT+' registro(s) de teste na tela, marcados com 🧪 nos cartões dos municípios. ':'Nenhum registro de teste no recorte. ')+(cT?'Este painel foi aberto com o código de teste, que vê os testes.':'Desmarque “Mostrar testes” para ver só o real.')}
   {const R0=filtrados(),nM=R0.ms.filter(m=>m._vig),nAt=nM.filter(m=>m.status==='Ativa'&&m.tipo!=='Informe').length,nMun=new Set(R0.us.filter(u=>u._m&&u._m._vig).map(u=>u._id)).size,nR=R0.ls.filter(l=>l._vig&&l.tipo==='resposta').length,nI=R0.ls.filter(l=>l._vig&&l.tipo==='imprensa').length,nE=new Set(R0.ls.filter(l=>l._vig&&l.tipo==='energia').map(l=>l._id)).size,av=$('aviso-vig');
     const p=[nMun&&nMun+' município(s) pelo último boletim',nAt&&nAt+' missão(ões) ainda ativa(s)',nR&&nR+' ajuda(s) ou resposta(s) ainda não entregue(s)',nE&&nE+' município(s) ainda sem energia pela última leitura da CGREE',nI&&nI+' reportagem(ns) do evento'].filter(Boolean);
     av.hidden=!(F.vig&&R0.ivig&&p.length);if(!av.hidden)av.innerHTML='<b>Situação vigente.</b> Além do período escolhido, o painel inclui o que segue valendo desde '+dataBR(R0.ivig.slice(0,10)).slice(0,5)+': '+p.join(', ')+'. Cada item mostra a data do último registro. Desmarque “Situação vigente” para ver só o período.'}
@@ -1025,6 +1029,7 @@ periodo('7');
 $('f-status').onchange=e=>{F.status=e.target.value;desenhar()};
 $('f-oc').onchange=e=>{F.oc=e.target.value;desenhar()};
 $('f-vig').onchange=e=>{F.vig=e.target.checked;desenhar();recarregarSe()};
+$('f-teste').onchange=e=>{F.teste=e.target.checked;if(!demo)carregar()};
 $('c-pontos').onchange=e=>{F.pontos=e.target.checked;desenhar()};
 $('c-vtr').onchange=e=>{F.vtr=e.target.checked;desenhar()};
 $('f-limpar').onclick=()=>{Object.assign(F,{vig:true,redec:'',status:'',oc:'',mun:null,das:'',as:''});$('f-vig').checked=true;$('f-redec').value=$('f-status').value=$('f-oc').value=$('f-das').value=$('f-as').value='';periodo('7');mapa?.fitBounds(limites,{padding:[8,8]});desenhar()};

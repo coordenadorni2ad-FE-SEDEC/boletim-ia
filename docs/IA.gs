@@ -355,7 +355,7 @@ var IA_TIPOS_PERFIL = {
 };
 function iaTiposDoPerfil_(perfil) {
   var p = iaNorm_(perfil);
-  if (/admin|fesedec|fe-sedec|ni2ad|ni²ad/.test(p)) return ['rio', 'meteorologia', 'resposta', 'sisgeo', 'energia'];
+  if (/admin|fesedec|fe-sedec|ni2ad|ni²ad|teste/.test(p)) return ['rio', 'meteorologia', 'resposta', 'sisgeo', 'energia'];
   for (var k in IA_TIPOS_PERFIL) if (p.indexOf(k) >= 0) return IA_TIPOS_PERFIL[k];
   return [];
 }

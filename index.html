@@ -77,7 +77,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 "IBM Plex Mono",
 #b-tema .ic-sol{display:none}:root[data-escuro] #b-tema .ic-sol{display:block}:root[data-escuro] #b-tema .ic-lua{display:none}
 @media(max-width:380px){.topo .icone{min-width:40px}.topo .icone.rot{display:flex;align-items:center;padding:0 12px;font:inherit;font-size:14.5px;font-weight:600}@media(max-width:420px){.topo .icone.rot{padding:0 6px;font-size:13.5px}.topo .icone{min-width:36px}.topo{gap:5px}}.topo{gap:6px}}
 .perfil-bar{flex:none;background:var(--acento-suave);color:var(--texto);font-size:14px;padding:7px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--borda);line-height:1.35}.perfil-bar small{display:block;font-size:12.5px;color:var(--texto2)}
-.perfil-bar b{font-weight:700}.perfil-bar.sem{background:var(--sup2);color:var(--texto2)}
+.perfil-bar b{font-weight:700}.perfil-bar.teste{background:#6d28d9;color:#fff}.perfil-bar.teste small{color:#ede9fe}
+.perfil-bar.sem{background:var(--sup2);color:var(--texto2)}
 .perfil-bar button{float:right;border:0;background:none;color:var(--acento);font-weight:600;cursor:pointer;min-height:32px;padding:0 4px}
 .lanc{border:1px solid var(--borda);border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--sup2)}
 .lanc.off{opacity:.55}
@@ -454,8 +455,8 @@ addEventListener('online',()=>sync(false));setInterval(()=>{if(pendentes())sync(
 function topo(){
   $('b-painel').href=linkPainel();
   $('t2').textContent='SECRETARIA DE ESTADO DE DEFESA CIVIL - RJ';
-  const pb=$('perfil-bar'),pn=perfilNome();pb.className='perfil-bar'+(pn?'':' sem');
-  pb.innerHTML=pn?`👤 Perfil conectado: <b>${esc(pn)}</b>${S.cfg.operador?`<small>Operador: ${esc(S.cfg.operador)}</small>`:''}`:`👤 Perfil conectado: <b>nenhum</b><button data-a="config">Configurar</button>`;
+  const pb=$('perfil-bar'),pn=perfilNome();pb.className='perfil-bar'+(pn?'':' sem')+(pn&&S.cfg.perfil==='TESTE'?' teste':'');
+  pb.innerHTML=pn?`👤 Perfil conectado: <b>${esc(pn)}</b>${S.cfg.perfil==='TESTE'?'<small>Tudo o que este código enviar fica marcado como TESTE na planilha e não aparece no painel real.</small>':''}${S.cfg.operador?`<small>Operador: ${esc(S.cfg.operador)}</small>`:''}`:`👤 Perfil conectado: <b>nenhum</b><button data-a="config">Configurar</button>`;
   const p=pendentes(),e=$('sinc');e.hidden=false;
   e.textContent=ocupado?'⟳ enviando':!S.cfg.url?'sem planilha':p?'⏳ '+p+' na fila':'✓ planilha';
 }
@@ -1332,7 +1333,7 @@ Se entendeu, responda só "Pronto. Pode mandar os fatos." e aguarde.`;
 
 
 /* ---------- órgãos: CEMADEN-RJ, CGREE, CESTAD e FE-SEDEC ---------- */
-const NOME_ORG={CEMADEN:'CEMADEN-RJ',CGREE:'CGREE',CESTAD:'CESTAD',FESEDEC:'FE-SEDEC',ADMIN:'NI²AD',PAINEL:'Painel (só leitura)'};
+const NOME_ORG={CEMADEN:'CEMADEN-RJ',CGREE:'CGREE',CESTAD:'CESTAD',FESEDEC:'FE-SEDEC',ADMIN:'NI²AD',TESTE:'TESTE',PAINEL:'Painel (só leitura)'};
 const TIPOS_PERFIL={CEMADEN:['rio','chuva','vento','tempo','imprensa'],CGREE:['energia','imprensa'],CESTAD:['sisgeo','resposta','imprensa'],REDEC:['imprensa','sisgeo'],PAINEL:[]};
 const TODOS_T=['rio','chuva','vento','tempo','energia','sisgeo','resposta','imprensa'];
 const ROT_T={rio:'Rio',chuva:'Chuva',vento:'Rajada de vento',tempo:'Temperatura e umidade',energia:'Energia',sisgeo:'Ocorrência SISGEO',resposta:'Resposta',imprensa:'Imprensa'};
@@ -1341,9 +1342,9 @@ const TIPOS_SISGEO=['Alagamento','Inundação','Enxurrada','Deslizamento','Queda
 const CAT_RESP=['Ajuda humanitária','Deslocamento de equipe','Recurso financeiro','Material ou equipamento','Outro'];
 const ST_RESP=['Solicitado','Autorizado','Em deslocamento','Entregue','Concluído','Cancelado'];
 const ehOrgao=()=>['CEMADEN','CGREE','CESTAD'].includes(S.cfg.perfil);
-const ehAdm=()=>S.cfg.perfil==='FESEDEC'||S.cfg.perfil==='ADMIN';
+const ehAdm=()=>S.cfg.perfil==='FESEDEC'||S.cfg.perfil==='ADMIN'||S.cfg.perfil==='TESTE';
 const perfilNome=()=>{const p=S.cfg.perfil;if(!S.cfg.url||!S.cfg.token)return'';if(p==='REDEC'||(!p&&S.cfg.redec))return'REDEC '+S.cfg.redec+(REDECS[S.cfg.redec]?' – '+REDECS[S.cfg.redec][0]:'');
-  return p==='FESEDEC'?'FE-SEDEC (administrador)':p==='ADMIN'?'NI²AD (administrador)':p==='PAINEL'?'Painel (só leitura)':NOME_ORG[p]||'verificando…'};
+  return p==='FESEDEC'?'FE-SEDEC (administrador)':p==='ADMIN'?'NI²AD (administrador)':p==='TESTE'?'🧪 AMBIENTE DE TESTE (administrador)':p==='PAINEL'?'Painel (só leitura)':NOME_ORG[p]||'verificando…'};
 const nomeOrgao=()=>S.cfg.perfil==='REDEC'?'REDEC '+S.cfg.redec:NOME_ORG[S.cfg.perfil]||S.cfg.orgao||'';
 const tiposMeus=()=>ehAdm()?TODOS_T:TIPOS_PERFIL[S.cfg.perfil]||(S.cfg.perfil?[]:['imprensa']);
 async function detectarPerfil(){
