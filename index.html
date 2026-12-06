@@ -1135,7 +1135,7 @@ function cardIA(){const pf=S.cfg.perfil,org=ehOrgao(),adm=ehAdm(),m=modoIA();
   <textarea id="ia-texto" class="colar" style="min-height:24vh" placeholder="${m==='orgao'?'Cole ou escreva os dados…':'O que aconteceu…'}" aria-label="Texto">${esc(S.rascIA||'')}</textarea>
   <div class="acoes"><button class="b" data-a="ia-clip">📋 Colar</button><button class="b ia grande" data-a="ia-novo">✨ Estruturar</button></div>
   ${S.priv.on||!org?`<p class="iainfo">${S.priv.on?'🔒 Proteção de nomes ligada. ':''}${org?'':'Saída que já está em andamento? Use <b>➕ Atualizar</b> no cartão verde.'}</p>`:''}
-  <details class="iainfo"><summary style="cursor:pointer">Já tem o texto pronto de outro sistema?</summary>Bloco #DADOS${org?'':', #ATUALIZAÇÃO, "todas as ocorrências de X foram atendidas"'}, tabela do SISGEO ou da CGREE: cole na caixa acima e toque ✨ Estruturar. Entra direto, sem passar pela IA.</details>
+  <p class="iainfo">📋 Já tem o texto pronto? Basta colar acima e tocar ✨ Estruturar.</p>
   <div class="acoes">${pf==='CGREE'||adm?`<label class="b" style="cursor:pointer">📎 Abrir planilha da CGREE (CSV ou Excel)<input type="file" id="arq-csv" accept=".csv,.tsv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf" hidden></label>`:''}<button class="b" data-a="imprensa">🔗 Link de imprensa ou rede social</button></div></section>`}
 function telaPriv(){folha(`<h2>🔒 Privacidade da IA</h2><form class="form" id="f-priv">
   <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" name="on" ${S.priv.on?'checked':''} style="width:22px;height:22px"> Trocar nomes por marcadores antes de mandar para a IA</label>
