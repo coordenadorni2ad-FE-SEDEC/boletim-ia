@@ -585,7 +585,7 @@ function cardSaidas(){const A=abertas();if(!A.length)return'';
   <p class="dica" style="margin:8px 0 0">Para atualizar, escreva só o fato novo. O app junta com o que já foi enviado, refaz o boletim e atualiza a planilha.</p></section>`}
 function telaAtualizar(){const r=S.rs.find(x=>x.id===ED4.id);if(!r){ED4=null;render();return}
   $('main').innerHTML=`<section class="card"><div class="cab"><span class="tag">${ED4.fim?'✅ Encerrar saída':'➕ Atualizar saída'}</span><span class="dica">${icone(r)} ${esc(r.mun)} · REDEC ${esc(r.redec)} · ${esc(dm(r.data))}${r.vtr?' · '+esc(r.vtr):''}</span></div>
-  ${ED4.fim?'<p class="dica">Confira a hora e o texto do encerramento. A saída fica como encerrada na planilha e sai da lista de andamento. <b>✅ Ainda volta</b>: a equipe deve retornar ao município (fica em 🔁 Continuar um apoio). <b>🏁 Concluir o apoio</b>: não precisa mais voltar.</p>'
+  ${ED4.fim?'<p class="dica">Confira a hora e o texto do encerramento. A saída fica como encerrada na planilha e sai da lista de andamento. O apoio ao município fica em <b>🔁 Continuar um apoio</b>: se mandarem a equipe voltar, é só tocar Continuar. Quando ninguém precisar mais voltar, quem souber conclui ali (sem registro novo em 14 dias, conclui sozinho).</p>'
   :'<p class="dica">Escreva ou cole só o que aconteceu agora, do seu jeito. Exemplo: <i>15h10 reunião com o prefeito, vai decretar SE nível 1, pediu 2 kits de ajuda humanitária, desalojados subiu pra 35, nova queda de árvore na rua B.</i> Toque em <b>✨ Estruturar</b>: a IA separa linha do tempo, números, novas ocorrências e coordenadas, e você confere antes de enviar.</p>'}
   <div class="campos"><label>Hora do fato<input type="time" id="atu-hora" value="${esc(ED4.hora)}"></label>
   <label>📍 Coordenadas (opcional)<input type="text" id="atu-coord" inputmode="decimal" value="${esc(ED4.coord||'')}" placeholder="${esc(r.coord||'-22.54321, -44.12345')}"></label></div>
@@ -594,7 +594,7 @@ function telaAtualizar(){const r=S.rs.find(x=>x.id===ED4.id);if(!r){ED4=null;ren
   <div class="acoes"><button class="b" data-a="colar-clip">📋 Colar</button></div>
   ${r.linha?.length?`<details><summary>Já registrado nesta saída (${r.linha.length})</summary><ol class="lt">${r.linha.map(l=>`<li><b>${esc(l.hora)}</b> ${esc(l.texto)}</li>`).join('')}</ol></details>`:''}
   ${ED4.fim?'':'<div class="acoes"><button class="b" data-a="enviar-atu">Enviar sem IA (texto livre)</button></div>'}
-  </section><div class="rodape"><button class="b" data-a="cancelar-atu">✕ Cancelar</button>${ED4.fim?'<button class="b ok" data-a="enviar-atu">✅ Encerrar, ainda volta</button><button class="b ok" data-a="enviar-atu" data-concl="1">🏁 Encerrar e concluir o apoio</button>':'<button class="b ok ia" data-a="ia-atu">✨ Estruturar e conferir</button>'}</div>`;
+  </section><div class="rodape"><button class="b" data-a="cancelar-atu">✕ Cancelar</button>${ED4.fim?'<button class="b ok" data-a="enviar-atu">✅ Encerrar (equipe retornou à base)</button>':'<button class="b ok ia" data-a="ia-atu">✨ Estruturar e conferir</button>'}</div>`;
   $('main').scrollTop=0}
 function blocoAtu(t){const L=t.split('\n'),i=L.findIndex(l=>/^\W*#\s*ATUALIZA/i.test(semAst(l)));if(i<0)return null;
   const out=[];for(const l of L.slice(i+1)){if(/^\s*```/.test(l)||/^\W*#\s*DADOS/i.test(semAst(l)))break;out.push(l)}return out}
