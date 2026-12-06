@@ -97,6 +97,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.5 "IBM Plex Mono",
 @keyframes giro{to{transform:rotate(360deg)}}
 .seletor{flex-wrap:nowrap}.seletor .b{flex:1;min-height:40px;padding:0 8px;font-size:14px}
 .b[aria-pressed=true]{border-color:#5b3cc4;background:light-dark(#efeaff,#2a2246)}
+.campos label.falta>input,.campos label.falta>select,.campos label.falta>textarea{border-color:var(--critico);box-shadow:0 0 0 1px var(--critico)}
+.campos label.falta .err{display:block;color:var(--critico);font-size:13px;font-weight:600;margin-top:4px}
+.falta-topo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 10px;padding:8px 10px;border-radius:9px;background:light-dark(#fdecec,#3a1c1c);font-size:14px;font-weight:600}
 .avisos li.ia{background:light-dark(#efeaff,#2a2246)}
 @media(max-width:380px){.campos{grid-template-columns:1fr}}
 
@@ -127,7 +130,7 @@ const pad=n=>String(n).padStart(2,'0');
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const agora=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 const clone=o=>JSON.parse(JSON.stringify(o));
-function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+function toast(t,ms){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),ms||2600)}
 const val=x=>{x=String(x??'').trim();return x||'[confirmar]'};
 const dot=x=>val(x).replace(/[.\s]+$/,'')+'.';
 const hh=h=>h?h+'h':'[confirmar]';
@@ -286,10 +289,16 @@ function entender(texto,m){
 
 
 /* ---------- estado ---------- */
+// endereço do Apps Script do piloto: sozinho não abre nada (sem código válido a planilha recusa)
+const URL_PADRAO='https://script.google.com/macros/s/AKfycbzUDP91jDyfxb6Uhss6pVszn2OYXdoN8oaThBvcBqp6TXcorWzsRKSj1MrepRvOIbIo/exec';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 // piloto: começa vazio (não herda a planilha nem o código do app de produção)
 if(!S)S={rs:[],del:[],cfg:{url:'',token:'',operador:'',redec:''}};
 S.rs||=[];S.del||=[];S.cfg||={url:'',token:'',operador:'',redec:''};S.ls||=[];S.lsDel||=[];S.atq||=[];
+if(!S.cfg.url)S.cfg.url=URL_PADRAO;
+// link de acesso (…/boletim-ia/#c=CÓDIGO): guarda o código e tira do endereço
+{const m=(location.hash||'').match(/[#&]c=([^&]+)/);if(m){const c=decodeURIComponent(m[1]).trim();try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
+  if(c&&c!==S.cfg.token){S.cfg.token=c;S.cfg.perfil='';S.cfg.orgao='';S.cfg.redec='';try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){}setTimeout(()=>toast('Código de acesso guardado neste aparelho',4000),500)}}}
 S.iaq||=[];S.priv||={on:false,nomes:''}; // textos esperando a IA; nomes que não saem do aparelho
 let guardaOk=true;
 function salvar(){try{localStorage.setItem(KEY,JSON.stringify(S));guardaOk=true}catch(e){guardaOk=false}}
@@ -375,17 +384,17 @@ function ler(bruto){
   if(!R.data)R.data=hoje();
   return R;
 }
-function avisos(R){const a=[];
-  if(R.coord){const c=lerCoord(R.coord);if(!c)a.push('Coordenadas não reconhecidas: use graus decimais (ex.: -22.54321, -44.12345)');else if(!noRJ(c))a.push('As coordenadas caem fora do RJ: confira')}
-  (R.ocs||[]).forEach(o=>{const c=ocCoord(o).c;if(c&&!noRJ(c))a.push('Coordenadas fora do RJ na ocorrência: '+o.slice(0,50))});
-  if(!R.mun)a.push('Município não identificado. Escolha na lista.');
-  {const x=avisoS2id(R.seS2id,R.mun);if(x)a.push(x)}
-  if(!R.redec)a.push('REDEC não identificada.');
-  const rm=REDEC_DE(R.mun);if(R.mun&&rm&&R.redec&&rm!=R.redec)a.push(R.mun+' é da REDEC '+rm+' – '+REDECS[rm][0]+'.');
-  if(S.cfg.redec&&R.redec&&S.cfg.redec!=R.redec)a.push('Seu código é da REDEC '+S.cfg.redec+'. Um registro da REDEC '+R.redec+' será recusado pela planilha (só o código ADMIN envia de outras REDECs).');
-  if(R.tipo==='Mobilização'&&!R.vtr)a.push('VTR não encontrada no texto.');
-  if(!NUMERICOS.some(k=>String(R[k]??'').trim()))a.push('Nenhum número de danos humanos encontrado.');
-  if(!R.comDados)a.push('Entrou sem a IA (texto livre): confira os campos com atenção.');
+function avisos(R){const a=[];a.k=[];const P=(k,t)=>{a.push(t);a.k.push(k)};
+  if(R.coord){const c=lerCoord(R.coord);if(!c)P('coord','Coordenadas não reconhecidas: use graus decimais (ex.: -22.54321, -44.12345)');else if(!noRJ(c))P('coord','As coordenadas caem fora do RJ: confira')}
+  (R.ocs||[]).forEach(o=>{const c=ocCoord(o).c;if(c&&!noRJ(c))P('ocs','Coordenadas fora do RJ na ocorrência: '+o.slice(0,50))});
+  if(!R.mun)P('mun','Município não identificado. Escolha na lista.');
+  {const x=avisoS2id(R.seS2id,R.mun);if(x)P('seS2id',x)}
+  if(!R.redec)P('redec','REDEC não identificada.');
+  const rm=REDEC_DE(R.mun);if(R.mun&&rm&&R.redec&&rm!=R.redec)P('redec',R.mun+' é da REDEC '+rm+' – '+REDECS[rm][0]+'.');
+  if(S.cfg.redec&&R.redec&&S.cfg.redec!=R.redec)P('redec','Seu código é da REDEC '+S.cfg.redec+'. Um registro da REDEC '+R.redec+' será recusado pela planilha (só o código ADMIN envia de outras REDECs).');
+  if(R.tipo==='Mobilização'&&!R.vtr)P('vtr','VTR não encontrada no texto.');
+  if(!NUMERICOS.some(k=>String(R[k]??'').trim()))P('desabrig','Nenhum número de danos humanos encontrado.');
+  if(!R.comDados)P('','Entrou sem a IA (texto livre): confira os campos com atenção.');
   return a}
 
 /* ---------- planilha ---------- */
@@ -435,19 +444,19 @@ async function sync(manual){
   ocupado=true;topo();let falhas=0,erro='';
   const post=async b=>{const r=await fetch(S.cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:S.cfg.token,operador:S.cfg.operador},b))});const j=await r.json();if(!j.ok)throw new Error(j.erro||'recusado');return j};
   if(S.del.length){const d=S.del.slice();try{await post({missoes:[],excluidas:d});S.del=S.del.filter(x=>!d.includes(x))}catch(e){falhas++;erro=e.message||'sem conexão'}}
-  for(const r of sujas){const rev=r.rev;try{await post({missoes:[pack(r)],excluidas:[]});r.srev=rev;r.erro=''}catch(e){falhas++;r.erro=e.message||'sem conexão';erro=r.erro}}
+  for(const r of sujas){const rev=r.rev;try{await post({missoes:[pack(r)],excluidas:[]});r.srev=rev;r.erro='';r.okEm=Date.now()}catch(e){falhas++;r.erro=e.message||'sem conexão';erro=r.erro}}
   // dados dos órgãos (CEMADEN-RJ, CGREE, CESTAD, FE-SEDEC) e links de imprensa
   if(S.lsDel.length){const d=S.lsDel.slice();try{await post({acao:'excluir_lanc',ids:d});S.lsDel=S.lsDel.filter(x=>!d.includes(x))}catch(e){falhas++;erro=e.message||'sem conexão'}}
   for(let i=0;i<sujasL.length;i+=40){const lote=sujasL.slice(i,i+40),revs=lote.map(r=>r.rev);
     try{const j=await post({acao:'lancar',lancamentos:lote.map(packL)});const rec={};(j.recusados||[]).forEach(x=>rec[x.id]=x.erro);
-      lote.forEach((r,k)=>{if(rec[r.id]){r.erro=rec[r.id];falhas++;erro=r.erro}else if((j.aceitos||[]).includes(r.id)){r.srev=revs[k];r.erro=''}})}
+      lote.forEach((r,k)=>{if(rec[r.id]){r.erro=rec[r.id];falhas++;erro=r.erro}else if((j.aceitos||[]).includes(r.id)){r.srev=revs[k];r.erro='';r.okEm=Date.now()}})}
     catch(e){falhas++;erro=e.message||'sem conexão';lote.forEach(r=>r.erro=erro)}}
   // avisos de "todas as ocorrências atendidas" (depois dos boletins, para valer sobre eles)
   const msgAt=[];
   for(const a of S.atq.slice()){try{const j=await post({acao:'atender',municipio:a.municipio,data:a.data});S.atq=S.atq.filter(x=>x.id!==a.id);msgAt.push('✓ '+j.municipio+' em '+dataBR(j.data)+': '+(j.marcadas?j.marcadas+' ocorrência(s) marcada(s) como atendida(s)':'as ocorrências já estavam atendidas'))}
     catch(e){if(/município|data|não há boletim|não é da REDEC|não altera/i.test(e.message||'')){S.atq=S.atq.filter(x=>x.id!==a.id);msgAt.push('⚠️ '+a.municipio+': '+e.message)}else{falhas++;erro=e.message||'sem conexão'}}}
   ocupado=false;salvar();topo();lista();
-  if(falhas)toast('Não foi para a planilha: '+erro);else if(msgAt.length)toast(msgAt.join(' · '));else if(manual||sujas.length||sujasL.length)toast('✓ Na planilha');
+  if(falhas)toast('Não foi para a planilha: '+erro,6000);else if(msgAt.length)toast(msgAt.join(' · '),6000);else if(manual||sujas.length||sujasL.length)toast('✓ Na planilha às '+agora(),5000);
 }
 addEventListener('online',()=>sync(false));setInterval(()=>{if(pendentes())sync(false)},60000);
 
@@ -456,13 +465,13 @@ function topo(){
   $('b-painel').href=linkPainel();
   $('t2').textContent='SECRETARIA DE ESTADO DE DEFESA CIVIL - RJ';
   const pb=$('perfil-bar'),pn=perfilNome();pb.className='perfil-bar'+(pn?'':' sem')+(pn&&S.cfg.perfil==='TESTE'?' teste':'');
-  pb.innerHTML=pn?`👤 Perfil conectado: <b>${esc(pn)}</b>${S.cfg.perfil==='TESTE'?'<small>Tudo o que este código enviar fica marcado como TESTE na planilha e não aparece no painel real.</small>':''}${S.cfg.operador?`<small>Operador: ${esc(S.cfg.operador)}</small>`:''}`:`👤 Perfil conectado: <b>nenhum</b><button data-a="config">Configurar</button>`;
+  pb.innerHTML=!pn&&PERFIL_ERRO&&S.cfg.url&&S.cfg.token?`👤 Perfil: <b>${esc(PERFIL_ERRO)}</b>${/código/.test(PERFIL_ERRO)?'<button data-a="config">Ver o código</button>':'<button data-a="perfil-de-novo">Tentar de novo</button>'}`:pn?`👤 Perfil conectado: <b>${esc(pn)}</b>${S.cfg.perfil==='TESTE'?'<small>Tudo o que este código enviar fica marcado como TESTE na planilha e não aparece no painel real.</small>':''}${S.cfg.operador?`<small>Operador: ${esc(S.cfg.operador)}</small>`:''}`:`👤 Perfil conectado: <b>nenhum</b><button data-a="config">Configurar</button>`;
   const p=pendentes(),e=$('sinc');e.hidden=false;
   e.textContent=ocupado?'⟳ enviando':!S.cfg.url?'sem planilha':p?'⏳ '+p+' na fila':'✓ planilha';
 }
 function telaColar(){
   const pf=S.cfg.perfil;
-  $('main').innerHTML=`${!S.cfg.url||!S.cfg.token?`<div class="card alerta"><b>Falta ligar a planilha.</b> Sem isso os registros ficam só neste aparelho.<div class="acoes"><button class="b pri" data-a="config">⚙️ Configurar agora</button></div></div>`:''}
+  $('main').innerHTML=`${!S.cfg.url||!S.cfg.token?`<div class="card alerta"><b>Falta o código de acesso.</b> Digite o código que você recebeu, ou abra o link de acesso que mandaram para você. Sem ele os registros ficam só neste aparelho.<div class="acoes"><button class="b pri" data-a="config">🔑 Digitar o código</button></div></div>`:''}
   ${tiposMeus().includes('resposta')?'<div id="card-resp"></div>':''}
   ${tiposMeus().includes('energia')&&pf!=='PAINEL'?'<div id="card-luz"></div>':''}
   ${pf==='PAINEL'?'<section class="card"><h2>Código só de leitura</h2><p class="dica">Este código abre o painel, mas não lança registros.</p></section>':(ehOrgao()?'':barraAtalhos())+cardIAQ()+(ehOrgao()?'':cardSaidas()+'<div id="card-cont"></div><div id="card-doc"></div>')+cardIA()}
@@ -471,7 +480,8 @@ function telaColar(){
 }
 const icone=r=>r.tipo==='Informe'?'📨':'🚨';
 const dm=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
-function estado(r){return r.erro&&r.rev>(r.srev||0)?['err','⚠️ recusado']:r.rev>(r.srev||0)?['fila','⏳ na fila']:['ok','✓ planilha']}
+function estado(r){return r.erro&&r.rev>(r.srev||0)?['err','⚠️ recusado']:r.rev>(r.srev||0)?['fila','⏳ na fila']:['ok','✓ planilha'+(r.okEm?' '+quandoOk(r.okEm):'')]}
+const quandoOk=t=>{const d=new Date(t);return (isoD(d)===isoD(new Date())?'':pad(d.getDate())+'/'+pad(d.getMonth()+1)+' ')+pad(d.getHours())+':'+pad(d.getMinutes())};
 function lista(){const el=$('lista');if(!el)return;
   const todos=[...S.rs.filter(r=>!(r.remoto&&!r.v)).map(r=>({r,em:r.em||0})),...S.ls.map(r=>({r,em:r.em||0,l:1}))].sort((a,b)=>b.em-a.em).slice(0,60);
   if(!todos.length){el.innerHTML='<p class="dica">Nada enviado ainda.</p>';return}
@@ -490,17 +500,23 @@ function campo([k,rot,tp='text',larg='',so]){
   if(tp==='tipo')inp=`<select data-k="tipo"><option ${v==='Mobilização'?'selected':''}>Mobilização</option><option ${v==='Informe'?'selected':''}>Informe</option></select>`;
   else if(tp==='status')inp=`<select data-k="status">${['Ativa','Encerrada'].map(o=>`<option ${v===o?'selected':''}>${o}</option>`).join('')}</select>`;
   else if(tp==='redec')inp=`<select data-k="redec"><option value="">—</option>${Object.keys(REDECS).map(r=>`<option value="${r}" ${v==r?'selected':''}>${r} – ${REDECS[r][0]}</option>`).join('')}</select>`;
-  else if(tp==='mun')inp=`<select data-k="mun"><option value="">— escolha —</option>${v&&!REDEC_DE(v)?`<option selected>${esc(v)}</option>`:''}${Object.entries(REDECS).map(([r,[n,ms]])=>`<optgroup label="REDEC ${r} – ${n}">${ms.map(m=>`<option ${m===v?'selected':''}>${m}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  else if(tp==='mun')inp=campoMun('data-k="mun"',v);
   else if(tp==='opc'){const o=OPC[k],lista=v&&!o.includes(v)?[...o,v]:o;inp=`<select data-k="${k}" class="${v?'':'vazio'}">${lista.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${x?esc(k==='se'&&/^sim/i.test(x)?x+' (decretou ou só pretende? escolha)':x):'Não informado'}</option>`).join('')}</select>`}
   else if(tp==='coord'){const c=lerCoord(v);inp=`<input data-k="coord" type="text" inputmode="decimal" value="${esc(v)}" placeholder="-22.54321, -44.12345 ou link do mapa">
     <span class="acoes" style="margin-top:6px"><button type="button" class="b" data-a="geo">📍 Usar minha localização</button>${c?`<a class="b" href="${linkMapa(c)}" target="_blank" rel="noopener">🗺️ Ver no mapa</a>`:''}</span>
     <small class="dica">Ponto da equipe ou da situação no painel. Para marcar uma ocorrência, ponha as coordenadas na linha dela: <i>Deslizamento na Rua A (-22.54321, -44.12345)</i>.</small>`}
   else if(tp==='area')inp=`<textarea data-k="${k}" rows="${k==='ocs'?Math.max(3,ED.ocs.length+1):3}">${esc(v)}</textarea>`;
   else inp=`<input data-k="${k}" type="${tp}" value="${esc(v)}"${NUMERICOS.includes(k)?' inputmode="numeric"':''}>`;
-  return`<label${cl}>${rot}${inp}</label>`;
+  const fa=AVK[k];return`<label${larg||fa?` class="${larg?'f':''}${fa?' falta':''}"`:''}>${rot}${inp}${fa?fa.map(t=>`<span class="err">⚠️ ${esc(t)}</span>`).join(''):''}</label>`;
 }
+let AVK={};
+// campos que a pessoa mudou desde que a IA preencheu (nome do campo, para avisar antes de descartar)
+const mudadosED=()=>!ED||!ED._base?[]:Object.keys(ED._base).filter(k=>!k.startsWith('_')&&JSON.stringify(ED[k]??'')!==JSON.stringify(ED._base[k]??'')).map(k=>(CAMPOS_ED.find(c=>c[0]===k)||[0,k])[1]);
 function telaConferir(){
   const id=ED._id||chave(ED),ant=ED._id?S.rs.find(r=>r.id===id):mesmaSaida(id),av=avisos(ED);
+  // cada aviso aparece no próprio campo (borda vermelha); no topo só a contagem e os avisos gerais
+  AVK={};const vis=new Set(CAMPOS_ED.filter(c=>campo(c)).map(c=>c[0])),geral=[];
+  av.forEach((t,j)=>{const k=av.k[j];if(k&&vis.has(k))(AVK[k]=AVK[k]||[]).push(t);else geral.push(t)});const nF=Object.keys(AVK).length;
   const cabTx=!ant?'Registro novo':ED._id?'Atualiza o registro já enviado (vai para a versão '+((ant.v||1)+1)+')':ED.tipo==='Informe'?'⚠️ Já existe um informe deste município hoje: ao enviar, você escolhe se é novo ou substitui':ED._ia&&encerrado(ant)?'Registro novo (nova saída: a anterior já foi encerrada)':'⚠️ Já existe um registro igual: ao enviar, você escolhe se é nova saída';
   // a mesma VTR ainda ativa em outro município: lembrar de encerrar aquela saída
   const outra=!ED._mud&&ED.tipo==='Mobilização'&&ED.vtr?abertas().find(r=>r.id!==id&&r.vtr&&slug(r.vtr)===slug(ED.vtr)&&norm(r.mun)!==norm(ED.mun)):null;
@@ -508,7 +524,7 @@ function telaConferir(){
     <div class="cab"><span class="tag">${icone(ED)} ${ED.tipo}</span><span class="dica">${cabTx}</span></div>
     ${outra?`<ul class="avisos"><li>🚨 A ${esc(outra.vtr)} ainda está com a saída de <b>${esc(outra.mun)}</b> ativa. Se a equipe já saiu de lá, encerre aquela saída no cartão verde depois de enviar.</li></ul>`:''}
     ${ED._ia?iaInfo(ED._ia):''}
-    ${ED._mud?`<div class="okmsg">➕ Nesta atualização:<ul style="margin:4px 0 0;font-weight:400">${ED._mud.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:av.length?`<ul class="avisos">${av.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p class="okmsg">✓ Tudo identificado. Confira e envie.</p>'}
+    ${ED._mud?`<div class="okmsg">➕ Nesta atualização:<ul style="margin:4px 0 0;font-weight:400">${ED._mud.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}${geral.length?`<ul class="avisos">${geral.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:''}${nF?`<p class="falta-topo"><span>⚠️ ${nF===1?'1 campo precisa':nF+' campos precisam'} de atenção (em vermelho).</span><button type="button" class="b" data-a="ir-falta">↓ Ir ao primeiro</button></p>`:''}${!ED._mud&&!av.length?'<p class="okmsg">✓ Tudo identificado. Confira e envie.</p>':''}
     <div class="campos">${CAMPOS_ED.map(campo).join('')}</div>
     ${ED.linha.length?`<details><summary>Linha do tempo (${ED.linha.length} registros)</summary><ol class="lt">${ED.linha.map(l=>`<li><b>${esc(l.hora)}</b> ${esc(l.texto)}</li>`).join('')}</ol></details>`:''}
     <details><summary>Texto que vai para a planilha</summary><pre>${esc(ED.texto)}</pre></details>
@@ -818,7 +834,7 @@ function blocoAtuIA(d,hora){const L=['#ATUALIZAÇÃO','HORA: '+hora],m=d.mudou||
   if(nv(d.situacao_atual))L.push('SITUAÇÃO ATUAL: '+nv(d.situacao_atual));
   if(d.encerrada)L.push('STATUS: Encerrada');
   return L.join('\n')}
-const iaInfo=m=>((m.notas||[]).length?`<ul class="avisos">${m.notas.map(x=>`<li class="ia">✨ Conferido com o texto: ${esc(x)}</li>`).join('')}</ul>`:'')+((m.lixo||[]).length?`<ul class="avisos">${m.lixo.map(x=>`<li class="ia">✨ Não entrou como ocorrência: "${esc(x)}" (parece texto do informe, não um dano no terreno). Se for ocorrência, escreva no campo Ocorrências.</li>`).join('')}</ul>`:'')+(m.cont?`<div class="okmsg" style="font-weight:400">🔁 <b>Continuação do apoio</b>${m.cont.quando?' registrado em '+esc(m.cont.quando):''}. O painel vai mostrar os dois registros como o mesmo apoio.</div>`:'')+(m.sugCont?`<div class="card alerta" style="margin:6px 0">🔁 <b>${esc(m.sugCont.mun)}</b> tem ${/inform/i.test(m.sugCont.tipo)?'informe':'registro'} de ${esc(m.sugCont.quando)}. Este registro vai como <b>apoio novo</b>. Se for continuação daquele apoio, toque abaixo: os dados anteriores vêm para a conferência (o que você já mudou aqui se perde).<div class="acoes"><button class="b" data-a="virar-cont">🔁 É continuação</button></div></div>`:'')+(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
+const iaInfo=m=>((m.notas||[]).length?`<ul class="avisos">${m.notas.map(x=>`<li class="ia">✨ Conferido com o texto: ${esc(x)}</li>`).join('')}</ul>`:'')+((m.lixo||[]).length?`<ul class="avisos">${m.lixo.map(x=>`<li class="ia">✨ Não entrou como ocorrência: "${esc(x)}" (parece texto do informe, não um dano no terreno). Se for ocorrência, escreva no campo Ocorrências.</li>`).join('')}</ul>`:'')+(m.cont?`<div class="okmsg" style="font-weight:400">🔁 <b>Continuação do apoio</b>${m.cont.quando?' registrado em '+esc(m.cont.quando):''}. O painel vai mostrar os dois registros como o mesmo apoio.</div>`:'')+(m.sugCont?`<div class="card alerta" style="margin:6px 0">🔁 <b>${esc(m.sugCont.mun)}</b> tem ${/inform/i.test(m.sugCont.tipo)?'informe':'registro'} de ${esc(m.sugCont.quando)}. Este registro vai como <b>apoio novo</b>. Se for continuação daquele apoio, toque abaixo: os dados anteriores vêm para a conferência. <b>O que você já mudou nesta tela se perde.</b><div class="acoes"><button class="b" data-a="virar-cont">🔁 É continuação</button></div></div>`:'')+(m.trazidos?`<div class="okmsg" style="font-weight:400">📋 <b>Trazido do último boletim do município (${esc(m.trazidos.quando)}):</b> ${esc(m.trazidos.itens.join(' · '))}. Confira se ainda vale e corrija o que mudou.</div>`:'')+`<p class="iainfo">✨ Campos preenchidos pela IA${m.modelo?' ('+esc(m.modelo.split('/').pop())+(m.reserva?', modelo reserva':'')+', '+(m.ms/1000).toFixed(1).replace('.',',')+' s)':''}. <b>Confira cada campo antes de enviar.</b></p>${m.faltando.length||(m.descartes||[]).length?`<ul class="avisos">${(m.descartes||[]).map(a=>`<li class="ia">✨ A IA sugeriu ${esc(a)}, mas o texto não fala disso: ficou em branco. Preencha se souber.</li>`).join('')}${m.faltando.map(a=>`<li class="ia">✨ Falta: ${esc(a)}</li>`).join('')}</ul>`:''}`;
 const metaIA=(j,iaq)=>({modelo:j.modelo||'',reserva:!!j.reserva,ms:j.ms||0,faltando:(j.dados&&j.dados.faltando||[]).map(nv).filter(x=>x&&!/\bnome\b|secret[aá]ri|coordenada|\bgps\b|\blat(itude)?\b.*lon/i.test(x)).slice(0,6),iaq:iaq||''});
 // abre a conferência a partir da resposta da IA
 // trava: nível de SE só vale se o agente escreveu o nível (alguns modelos inventam "Nível I")
@@ -1142,7 +1158,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
     concluirApoio(x)}
   else if(a==='doc-ed')folhaDoc(+b.dataset.i);
   else if(a==='doc-salvar')salvarDoc(+b.dataset.i);
+  else if(a==='perfil-de-novo')detectarPerfil();
+  else if(a==='ir-falta'){const l=document.querySelector('label.falta');if(l){l.scrollIntoView({block:'center',behavior:'smooth'});l.querySelector('input,select,textarea')?.focus({preventScroll:true})}}
+  else if(a==='link-cod'){const v=(document.querySelector('#f-cfg [name=token]')||{}).value||'';if(!v.trim()){toast('Digite o código primeiro');return}
+    const l=location.origin+location.pathname.replace(/index\.html$/,'')+'#c='+encodeURIComponent(v.trim());
+    try{await navigator.clipboard.writeText(l);toast('Link copiado. Mande só no privado: quem abrir entra com este código.',6000)}catch(_){prompt('Copie o link:',l)}}
   else if(a==='cont-sair'){S.contAlvo=null;salvar();render()}
+  else if(a==='virar-cont'&&ED&&ED._iaq&&!b._conf&&mudadosED().length){const m=mudadosED();b._conf=1;b.classList.add('perigo');
+    b.textContent='Tocar de novo: perde o que você mudou em '+m.slice(0,4).join(', ')+(m.length>4?' e mais '+(m.length-4):'');setTimeout(()=>{b._conf=0;b.classList.remove('perigo');b.textContent='🔁 É continuação'},7000)}
   else if(a==='virar-cont'&&ED&&ED._iaq){const q=S.iaq.find(x=>x.id===ED._iaq),sg=ED._ia&&ED._ia.sugCont;if(!q||!q.res||!sg){toast('Não deu para refazer. Use 🔁 Continuar um apoio e estruture de novo.');return}
     q.cont=sg;if(q.res._cru)q.res.dados=JSON.parse(q.res._cru);salvar();conferirIA(q,q.res)}
   else if(a==='iaq-conf'){const q=S.iaq.find(x=>x.id===id);if(q&&q.res)conferirIA(q,q.res)}
@@ -1185,8 +1208,9 @@ function menu(){folha(`<h2>Menu</h2><div class="menu">
   <button class="b" data-a="fechar">Fechar</button></div>
   <p class="dica"><b>A IA está dentro do app:</b> escreva ou cole os fatos na tela inicial e toque em ✨ Estruturar. Se a IA não responder, o app oferece o prompt para usar a IA do celular.</p>`)}
 function config(){const c=S.cfg;folha(`<h2>Planilha e código de acesso</h2><form class="form" id="f-cfg">
-  <label>Endereço do Apps Script<input name="url" type="url" value="${esc(c.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
   <label>Código de acesso<input name="token" type="password" value="${esc(c.token)}" autocomplete="off"></label>
+  ${ehAdm()?'<p class="dica" style="margin:0"><button type="button" class="b" data-a="link-cod">🔗 Copiar link de acesso com este código</button><br>Quem abre o link entra direto, sem digitar nada. Mande só no privado.</p>':''}
+  <details${c.url&&c.url!==URL_PADRAO?' open':''}><summary class="dica" style="cursor:pointer">Avançado: endereço do Apps Script</summary><label>Endereço do Apps Script<input name="url" type="url" value="${esc(c.url||URL_PADRAO)}" autocomplete="off"></label></details>
   ${c.perfil?`<p class="dica" style="margin:0">Código reconhecido: <span class="perfil">${esc(nomeOrgao())}</span></p><input type="hidden" name="redec" value="${esc(c.redec)}">`:`<p class="dica" style="margin:0">A planilha ainda não reconheceu este código. CEMADEN-RJ, CGREE, CESTAD, FE-SEDEC e NI²AD não se escolhem aqui: o perfil vem do próprio código, depois que o Apps Script atualizado estiver publicado. Toque em Salvar para tentar de novo.</p><label>Minha REDEC (só para código de REDEC)<select name="redec"><option value="">Todas (código ADMIN)</option>${Object.keys(REDECS).map(r=>`<option value="${r}" ${c.redec==r?'selected':''}>${r} – ${REDECS[r][0]}</option>`).join('')}</select></label>`}
   <label>Seu nome (quem envia)<input name="operador" value="${esc(c.operador)}" placeholder="CAP BM Leonardo Gonçalves"></label>
   <div class="acoes"><button class="b pri" type="submit">Salvar</button><button class="b" type="button" data-a="fechar">Fechar</button></div>
@@ -1344,17 +1368,26 @@ const ST_RESP=['Solicitado','Autorizado','Em deslocamento','Entregue','Concluíd
 const ehOrgao=()=>['CEMADEN','CGREE','CESTAD'].includes(S.cfg.perfil);
 const ehAdm=()=>S.cfg.perfil==='FESEDEC'||S.cfg.perfil==='ADMIN'||S.cfg.perfil==='TESTE';
 const perfilNome=()=>{const p=S.cfg.perfil;if(!S.cfg.url||!S.cfg.token)return'';if(p==='REDEC'||(!p&&S.cfg.redec))return'REDEC '+S.cfg.redec+(REDECS[S.cfg.redec]?' – '+REDECS[S.cfg.redec][0]:'');
-  return p==='FESEDEC'?'FE-SEDEC (administrador)':p==='ADMIN'?'NI²AD (administrador)':p==='TESTE'?'🧪 AMBIENTE DE TESTE (administrador)':p==='PAINEL'?'Painel (só leitura)':NOME_ORG[p]||'verificando…'};
+  return p==='FESEDEC'?'FE-SEDEC (administrador)':p==='ADMIN'?'NI²AD (administrador)':p==='TESTE'?'🧪 AMBIENTE DE TESTE (administrador)':p==='PAINEL'?'Painel (só leitura)':NOME_ORG[p]||p||(PERFIL_ERRO?'':'verificando…')};
+let PERFIL_ERRO='';
 const nomeOrgao=()=>S.cfg.perfil==='REDEC'?'REDEC '+S.cfg.redec:NOME_ORG[S.cfg.perfil]||S.cfg.orgao||'';
 const tiposMeus=()=>ehAdm()?TODOS_T:TIPOS_PERFIL[S.cfg.perfil]||(S.cfg.perfil?[]:['imprensa']);
 async function detectarPerfil(){
-  if(!S.cfg.url||!S.cfg.token)return;
-  try{const r=await fetch(S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+'t='+encodeURIComponent(S.cfg.token)+'&so=perfil&_='+Date.now(),{cache:'no-store'});const j=await r.json();
-    if(!j.ok){toast('Código de acesso não reconhecido pela planilha');return}
+  if(!S.cfg.url||!S.cfg.token)return;PERFIL_ERRO='';topo();
+  try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),25000);
+    const r=await fetch(S.cfg.url+(S.cfg.url.includes('?')?'&':'?')+'t='+encodeURIComponent(S.cfg.token)+'&so=perfil&_='+Date.now(),{cache:'no-store',signal:ac.signal});const j=await r.json();clearTimeout(to);
+    if(!j.ok){PERFIL_ERRO=/inv[aá]lid|acesso/i.test(j.erro||'')?'código não reconhecido':'a planilha respondeu: '+(j.erro||'erro');topo();toast('Código de acesso não reconhecido pela planilha');return}
     S.cfg.perfil=j.perfil||'';S.cfg.orgao=j.orgao||'';if(j.perfil==='REDEC')S.cfg.redec=String(j.redec);else if(j.perfil)S.cfg.redec='';salvar();if(!ED&&!ED2)render();else topo()}
-  catch(_){}
+  catch(_){PERFIL_ERRO='sem conexão com a planilha';topo()}
 }
+addEventListener('online',()=>{if(S.cfg.url&&S.cfg.token&&!S.cfg.perfil)detectarPerfil()});
 const NOMES=Object.values(REDECS).flatMap(r=>r[1]);
+// município: digita parte do nome e escolhe na sugestão (lista dl-mun). Só vale nome reconhecido.
+const campoMun=(attr,v)=>`<input ${attr} data-mun list="dl-mun" value="${esc(v||'')}" placeholder="Digite parte do nome (ex.: barra, nit)" autocomplete="off" autocapitalize="words" spellcheck="false">`;
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||t.dataset.mun===undefined)return;e.stopPropagation();
+  if(NOMES.includes(t.value))t.dispatchEvent(new Event('change',{bubbles:true}))},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.mun===undefined)return;const v=t.value.trim(),m=v?munOf(v):'';
+  if(v&&!m)toast('Município não encontrado: "'+v+'". Escolha um nome da lista.',4500);t.value=m||''},true);
 const munOf=v=>{const n=norm(v).trim();return NOMES.find(m=>norm(m)===n)||NOMES.slice().sort((a,b)=>b.length-a.length).find(m=>new RegExp('(^|[^a-z])'+norm(m)+'([^a-z]|$)').test(n))||(/^parati$/.test(n)?'Paraty':'')};
 const isoLocal=d=>{const z=-d.getTimezoneOffset(),s=z>=0?'+':'-',a=Math.abs(z);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00'+s+pad(a/60|0)+':'+pad(a%60)};
 const inputLocal=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
@@ -1509,7 +1542,7 @@ const CAMPOS_ORG={
 const pegar=(o,c)=>c.split('.').reduce((x,k)=>x==null?x:x[k],o);
 const por=(o,c,v)=>{const p=c.split('.');let x=o;p.slice(0,-1).forEach(k=>{x=x[k]||(x[k]={})});x[p[p.length-1]]=v};
 const camposDe=it=>CAMPOS_ORG[it.tipo]||[];
-const selMun=(attr,v)=>`<select ${attr}><option value="">— escolha —</option>${Object.entries(REDECS).map(([r,[n,ms]])=>`<optgroup label="REDEC ${r} – ${n}">${ms.map(m=>`<option ${m===v?'selected':''}>${m}</option>`).join('')}</optgroup>`).join('')}</select>`;
+const selMun=(attr,v)=>campoMun(attr,v);
 function telaConfOrg(){
   const meus=tiposMeus(),it=ED2.itens,ok=it.filter(x=>meus.includes(x.tipo));
   const avisos=[];if(ED2.ignoradas)avisos.push(ED2.ignoradas+' linha(s) de outros tipos ou excluídas foram deixadas de fora.');if(it.some(x=>!x.municipio&&!foraMun(x)))avisos.push('Há município não reconhecido: escolha na lista.');if(it.length>ok.length)avisos.push((it.length-ok.length)+' item(ns) não são do '+nomeOrgao()+' e não serão enviados.');if(it.some(x=>x.semHora&&!x._id))avisos.push('A IA não informou a hora: confira a hora de cada item.');
@@ -1699,7 +1732,7 @@ function confirmarAt(){const E=ED3;
 
 /* ---------- eventos ---------- */
 document.addEventListener('submit',e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
-  if(e.target.id==='f-cfg'){const ant=S.cfg;S.cfg={url:f.url.trim().replace(/(\/exec)(?:https?:.*)$/,'$1'),token:f.token.trim(),operador:f.operador.trim(),redec:f.redec};
+  if(e.target.id==='f-cfg'){const ant=S.cfg;S.cfg={url:(f.url||URL_PADRAO).trim().replace(/(\/exec)(?:https?:.*)$/,'$1'),token:f.token.trim(),operador:f.operador.trim(),redec:f.redec};
     if(ant.url===S.cfg.url&&ant.token===S.cfg.token){S.cfg.perfil=ant.perfil||'';S.cfg.orgao=ant.orgao||''}
     salvar();fecha();render();toast('Configuração salva');detectarPerfil().then(()=>sync(true))}
   else if(e.target.id==='f-imp')enviarImprensa(f)});
@@ -1758,6 +1791,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 function editarCampo(e){if(e.target.dataset?.ci!==undefined){editarOrg(e);return}
   if(e.target.dataset?.at&&ED3){ED3[e.target.dataset.at]=e.target.value;if(e.type==='change')telaAtender();return}const k=e.target.dataset?.k;if(!k||!ED)return;const v=e.target.value;if(e.target.tagName==='SELECT')e.target.classList.toggle('vazio',!v);
   ED[k]=k==='ocs'?v.split('\n').map(s=>s.trim()).filter(Boolean):v;
+  {const lb=e.target.closest('label.falta');if(lb&&String(v).trim()){lb.classList.remove('falta');lb.querySelectorAll('.err').forEach(x=>x.remove());delete AVK[k];
+    const n=document.querySelectorAll('label.falta').length,tp=document.querySelector('.falta-topo');if(tp&&!n)tp.remove();else if(tp)tp.firstChild.textContent='⚠️ '+(n===1?'1 campo precisa':n+' campos precisam')+' de atenção (em vermelho).'}}
   if(e.type==='change'&&['tipo','mun','redec','se'].includes(k)){if(k==='mun'&&!ED.redec)ED.redec=String(REDEC_DE(v));if(k==='tipo'){ED.status=v==='Informe'?'Informe':'Ativa'}const y=$('main').scrollTop;telaConferir();$('main').scrollTop=y}}
 document.addEventListener('input',editarCampo);document.addEventListener('change',editarCampo);
 // arquivo CSV: lê como UTF-8; se vier do Excel (acentos quebrados), relê em Windows-1252
@@ -1775,6 +1810,7 @@ const temaEscuro=()=>{const t=document.documentElement.dataset.theme;return t?t=
 const marcarTema=()=>{document.documentElement.toggleAttribute('data-escuro',temaEscuro());$('b-tema').setAttribute('aria-label',temaEscuro()?'Mudar para o modo claro':'Mudar para o modo escuro');document.querySelector('meta[name=theme-color]')?.setAttribute('content',temaEscuro()?'#0b1422':'#0f1b2d')};
 $('b-tema').onclick=()=>{const n=temaEscuro()?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('bc-tema',n)}catch(_){}marcarTema();toast(n==='dark'?'Modo escuro':'Modo claro')};
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',marcarTema);marcarTema();
+document.body.insertAdjacentHTML('beforeend','<datalist id="dl-mun">'+Object.entries(REDECS).map(([r,[n,ms]])=>ms.map(m=>'<option value="'+m+'" label="REDEC '+r+' – '+n+'">').join('')).join('')+'</datalist>');
 render();if(pendentes())setTimeout(()=>sync(false),2500);setTimeout(()=>saidasDaPlanilha(true),1200);
 if(S.cfg.url&&S.cfg.token&&!S.cfg.perfil)detectarPerfil();
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude\.ai$|claudeusercontent/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(_){}
