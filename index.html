@@ -1093,7 +1093,7 @@ const EX_IA={REDEC:'Barra Mansa, Vila Nova: deslizamento na Rua A, 3 casas inter
 // 🔁 apoios dos últimos 14 dias (um por município, o mais recente), para a REDEC voltar e continuar
 let CONT_L=[];
 async function apoiosRecentes(){const lim=limiteVig(),meu=S.cfg.perfil==='REDEC'?String(S.cfg.redec):'',M={};
-  const pega=(mun,o)=>{if(!mun||(meu&&String(o.redec)!==meu))return;const k=norm(mun);if(!M[k]||M[k].q<o.q)M[k]=Object.assign({mun},o)};
+  const pega=(mun,o)=>{if(!mun||(meu&&String(o.redec)!==meu))return;const k=norm(mun);if(M[k]&&M[k].id===o.id){M[k]=Object.assign({},M[k],o,{aberta:M[k].aberta});return}if(!M[k]||M[k].q<o.q)M[k]=Object.assign({mun},o)};
   S.rs.filter(r=>r.mun&&String(r.data)>=lim).forEach(r=>pega(r.mun,{id:r.id,redec:r.redec,tipo:r.tipo,data:r.data,hora:r.hora||'',status:r.status,cobrade:r.cobrade||'',q:r.data+' '+(r.hora||''),concl:r.concl||'',aberta:abertas().includes(r)}));
   const D=await contexto14();if(D){const porId=Object.fromEntries((D.missoes||[]).map(m=>[String(m.missao_id),m]));
     (D.municipios||[]).forEach(u=>{const m=porId[String(u.missao_id)];if(!m)return;const data=String(m.data).slice(0,10);if(data<lim)return;
@@ -1104,7 +1104,9 @@ async function cardCont(){if(modoIA()!=='novo')return;const L=await apoiosRecent
   el.innerHTML=`<details class="card"${S.contAlvo?' open':''}><summary style="cursor:pointer;font-weight:700">🔁 Continuar um apoio (${L.length})</summary>
   <p class="dica">A equipe voltou a um município para continuar o apoio? Toque em Continuar e escreva o boletim de hoje: a IA traz o que já estava registrado e o painel junta os dias. Se não precisa mais voltar, toque em 🏁 Concluir. Sem registro novo em 14 dias, o apoio conta como concluído.</p>
   ${L.map((x,i)=>`<div class="iaq__it"><p class="saida__tit"><b>${esc(x.mun)}</b> · ${esc(cap(x.rot))}${x.redec&&!(S.cfg.perfil==='REDEC')?' · REDEC '+esc(x.redec):''}${x.cobrade?' · '+esc(String(x.cobrade).replace(/^[\d.]+\s*[–-]\s*/,'')):''}${x.status==='Encerrada'?' · equipe retornou':''}</p>
-  <div class="acoes"><button class="b" data-a="cont-ini" data-i="${i}">🔁 Continuar</button><button class="b" data-a="cont-concl" data-i="${i}">🏁 Concluir</button></div></div>`).join('')}</details>`}
+  <div class="acoes"><button class="b" data-a="cont-ini" data-i="${i}">🔁 Continuar</button><button class="b" data-a="cont-concl" data-i="${i}">🏁 Concluir</button></div></div>`).join('')}
+  ${contVelhos().length>1?`<div class="acoes" style="margin-top:8px"><button class="b" data-a="cont-concl-velhos">🏁 Concluir os ${contVelhos().length} sem registro há mais de 3 dias</button></div>`:''}</details>`}
+const contVelhos=()=>{const d=new Date();d.setDate(d.getDate()-3);const lim=isoD(d);return CONT_L.filter(x=>String(x.data)<lim)};
 // 📄 acompanhamento documental: municípios com SE decretada, até o fim do prazo do decreto (a planilha calcula)
 let DOC_L=[];
 const docLinha=x=>[x.se_decreto?'Decreto nº '+esc(x.se_decreto)+(x.se_data?' de '+esc(dm(x.se_data)):''):'⚠️ sem nº do decreto','vale até '+esc(dataBR(x.vence)),x.se_sei?'SEI '+esc(x.se_sei):'⚠️ sem processo SEI',x.se_s2id?'S2iD '+esc(x.se_s2id):'⚠️ sem protocolo S2iD'].join(' · ');
@@ -1136,11 +1138,17 @@ async function salvarDoc(i){const x=DOC_L[i];if(!x)return;const g=id=>(($(id)||{
   const L=String(C.texto||'').split(String.fromCharCode(10));trocaCampo(L,TXT_CAMPO.se,C.se+seDocTxt({se_decreto:C.seDec,se_data:C.seData,se_prazo:C.sePrazo,se_sei:C.seSei,se_s2id:C.seS2id}));C.texto=L.join(String.fromCharCode(10));
   CTX14={t:0,D:null};gravar(C,'Documentos da SE de '+x.municipio+' enviados')}
 // 🏁 conclui o apoio: nova versão do último registro do município com apoio_concluido = hoje
-async function concluirApoio(x){let R=S.rs.find(r=>r.id===x.id);
-  if(!R){toast('Abrindo…');try{R=guardarCopia(daPlanilha(await getJ({so:'registro',id:x.id})))}catch(e){toast(e.message||'Sem conexão');return}}
+// versão para gravar por cima: a da planilha (outro aparelho pode ter atualizado). A daqui só vale se tem alteração não enviada.
+async function versaoAtual(id){const loc=S.rs.find(r=>r.id===id);
+  if(loc&&loc.rev>(loc.srev||0))return loc;
+  if(!S.cfg.url||!S.cfg.token||!navigator.onLine)throw new Error('Sem sinal: conecte para concluir (assim não grava uma versão antiga por cima)');
+  const j=await Promise.race([getJ({so:'registro',id}),new Promise((_,r)=>setTimeout(()=>r(new Error('A planilha não respondeu: tente de novo')),20000))]);
+  return guardarCopia(daPlanilha(j))}
+async function concluirApoio(x,lote){let R;if(!lote)toast('Buscando a versão mais nova na planilha…',8000);
+  try{R=await versaoAtual(x.id)}catch(e){if(!lote)toast('Não concluí '+x.mun+': '+(/fetch|network|recusad/i.test(e.message||'')?'sem conexão com a planilha':e.message||'sem conexão')+'. Nada foi gravado; tente de novo.',7000);return false}
   const C=clone(R);C._id=R.id;C.concl=hoje();C.linha||=[];C.ocs||=[];if(C.tipo!=='Informe')C.status='Encerrada';
   if(S.contAlvo&&S.contAlvo.id===x.id)S.contAlvo=null;
-  gravar(C,'Apoio em '+x.mun+' concluído')}
+  gravar(C,lote?'Concluindo…':'Apoio em '+x.mun+' concluído');return true}
 const modoIA=()=>ehOrgao()?'orgao':ehAdm()&&S.iaTipoAdm==='orgao'?'orgao':'novo';
 function cardIA(){const pf=S.cfg.perfil,org=ehOrgao(),adm=ehAdm(),m=modoIA();
   const ex=org?EX_IA[pf]||'':m==='orgao'?EX_IA.CEMADEN:EX_IA.REDEC;
@@ -1170,6 +1178,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
     estruturar({id:uid(),modo:'atualizacao',alvo:ED4.id,hora:$('atu-hora').value||agora(),coord:co,texto:t,em:Date.now(),estado:'espera'},b)}
   else if(a==='ia-clip'){try{const t=await navigator.clipboard.readText();if(t){const el=$('ia-texto');el.value=(el.value?el.value+'\n':'')+t;S.rascIA=el.value;salvar();toast('Colado')}else toast('Área de transferência vazia')}catch(_){$('ia-texto').focus();toast('Toque e segure na caixa e escolha Colar')}}
   else if(a==='cont-ini'){const x=CONT_L[+b.dataset.i];if(!x)return;S.contAlvo=x;salvar();render();const t=$('ia-texto');if(t){t.scrollIntoView({block:'center'});t.focus()}}
+  else if(a==='cont-concl-velhos'){const L=contVelhos();if(!L.length)return;
+    if(!b.dataset.armed){b.dataset.armed=1;b.classList.add('perigo');b.textContent='Toque de novo: concluir '+L.length+' apoios ('+L.map(x=>x.mun).join(', ')+')';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.classList.remove('perigo');b.textContent='🏁 Concluir os '+L.length+' sem registro há mais de 3 dias'}},6000);return}
+    b.disabled=true;let ok=0;const falhou=[];
+    for(const [k,x] of L.entries()){toast('Concluindo '+(k+1)+' de '+L.length+': '+x.mun+'…',20000);if(await concluirApoio(x,true))ok++;else falhou.push(x.mun)}
+    toast(ok+' apoio(s) concluído(s)'+(falhou.length?'. Não deu: '+falhou.join(', ')+' (sem sinal ou a planilha não respondeu; tente de novo)':''),falhou.length?8000:5000)}
   else if(a==='cont-concl'){const x=CONT_L[+b.dataset.i];if(!x)return;
     if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Toque de novo: concluir o apoio em '+x.mun;setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='🏁 Concluir'}},4000);return}
     concluirApoio(x)}
